@@ -1,0 +1,46 @@
+; Engine configuration file.
+; Godot 4.7 (GDScript). 입력 매핑은 scripts/autoload/input_bootstrap.gd 에서 런타임 등록한다.
+
+config_version=5
+
+[application]
+
+config/name="Spirit Sniper"
+config/description="저격 반동으로 날아다니는 귀여운 여우 무녀의 사후세계 2D 액션 플랫포머"
+run/main_scene="res://scenes/menu/title.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+InputBootstrap="*res://scripts/autoload/input_bootstrap.gd"
+GameEvents="*res://scripts/autoload/game_events.gd"
+HitStop="*res://scripts/autoload/hit_stop.gd"
+Audio="*res://scripts/autoload/audio.gd"
+Settings="*res://scripts/autoload/settings.gd"
+SaveGame="*res://scripts/autoload/save_game.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[layer_names]
+
+2d_physics/layer_1="world"
+2d_physics/layer_2="unused"
+2d_physics/layer_3="player"
+2d_physics/layer_4="enemy"
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.043, 0.051, 0.071, 1)
+textures/canvas_textures/default_texture_filter=0

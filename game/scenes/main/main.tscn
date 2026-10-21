@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/level/ascii_level.gd" id="2_level"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="3_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="Script" path="res://scripts/camera/game_camera.gd" id="5_camera"]
+[ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/ui/hp_bar.gd" id="7_hp"]
+[ext_resource type="Script" path="res://scripts/ui/checkpoint_toast.gd" id="8_toast"]
+[ext_resource type="Script" path="res://scripts/fx/fx_director.gd" id="9_fx"]
+[ext_resource type="Script" path="res://scripts/ui/reload_bar.gd" id="10_reload"]
+[ext_resource type="Script" path="res://scripts/level/shrine_backdrop.gd" id="11_backdrop"]
+[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_16.png" id="12_tiles"]
+[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_back_16.png" id="13_back"]
+[ext_resource type="Script" path="res://scripts/level/atmosphere.gd" id="14_atmos"]
+[ext_resource type="Script" path="res://scripts/ui/title_card.gd" id="15_title"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Background" type="CanvasLayer" parent="."]
+layer = -10
+
+[node name="ShrineBackdrop" type="Node2D" parent="Background"]
+script = ExtResource("11_backdrop")
+camera_path = NodePath("../../GameCamera")
+
+[node name="Level" type="Node2D" parent="."]
+script = ExtResource("2_level")
+enemy_scene = ExtResource("3_enemy")
+terrain_tileset = ExtResource("12_tiles")
+back_tileset = ExtResource("13_back")
+spirit_glow = true
+afterlife_dressing = true
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+
+
+[node name="FxDirector" type="Node2D" parent="."]
+script = ExtResource("9_fx")
+player_path = NodePath("../Player")
+
+[node name="GameCamera" type="Camera2D" parent="."]
+script = ExtResource("5_camera")
+target_path = NodePath("../Player")
+
+[node name="Atmosphere" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Air" type="Node2D" parent="Atmosphere"]
+script = ExtResource("14_atmos")
+camera_path = NodePath("../../GameCamera")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HpBar" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("7_hp")
+player_path = NodePath("../../Player")
+
+[node name="ReloadBar" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_reload")
+player_path = NodePath("../../Player")
+
+[node name="CheckpointToast" type="Label" parent="HUD"]
+script = ExtResource("8_toast")
+
+[node name="DebugHud" type="Label" parent="HUD"]
+visible = false
+script = ExtResource("6_hud")
+player_path = NodePath("../../Player")
+camera_path = NodePath("../../GameCamera")
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="Fader" type="ColorRect" parent="Overlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.01, 0.015, 0.05, 0)
+
+[node name="TitleCard" type="Control" parent="Overlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("15_title")

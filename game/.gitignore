@@ -1,0 +1,10 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_presets.cfg
+*.tmp
+
+# 펫(고양이) 그림: 출처 팩의 라이선스를 몰라 올리지 않음 (펫은 지금 게임에서 꺼져 있고, 그림이 없어도 동작)
+assets/sprites/pet/*.png
+assets/sprites/pet/*.png.import
