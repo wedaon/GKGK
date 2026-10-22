@@ -40,6 +40,7 @@ func _ready() -> void:
 	# 3) 게임 중 일시정지
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	main.set("return_to_title", false)
+	main.set("story_enabled", false)
 	add_child(main)
 	await _wait(200)
 	(main.get("pause_menu") as PauseMenu).open()

@@ -1,14 +1,17 @@
 extends Control
-## 타이틀 화면: 밤하늘 · 도리이 · 달을 겨누는 여우 무녀, 귀여운 메뉴.
-## 이어하기(저장된 체크포인트) · 처음부터 · 장 선택(열린 장) · 설정 · 그만하기
-## 고르면 SaveGame.pending 에 시작 지점을 적고 메인 씬으로 넘어간다.
+## 타이틀 화면: 밤하늘 · 도리이 · 달을 겨누는 여우비, 귀여운 메뉴.
+## 이어하기(저장된 체크포인트) · 처음부터(프롤로그 이야기부터) · 장 선택(열린 장) · 설정 · 그만하기
+## 고르면 SaveGame.pending 에 시작 지점을 적고 메인 씬(처음부터면 이야기 무대)으로 넘어간다.
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
-## 게임 이름 (임시)
-const GAME_TITLE := "SPIRIT SNIPER"
+const STORY_SCENE := "res://scenes/story/story.tscn"
+## 게임 이름 (가제, STORY.md)
+const GAME_TITLE := "쓰담쓰담 넋길"
+const GAME_SUBTITLE := "— 사라진 넋을 찾아서 —"
 const GROUND_Y := 640.0
 const CHARACTER_X := 975.0
-const CHARACTER_SCALE := 1.0
+## 여우비 그림 1점 = 화면 3점 (정수배라 픽셀이 고르게)
+const CHARACTER_SCALE := 3.0
 
 var buttons: Dictionary = {}
 var _menu: VBoxContainer
@@ -57,31 +60,23 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _logo:
 		_logo.position.y = 70.0 + sin(_t * 1.6) * 6.0
-	if _visual:
-		_visual.set_upper_shift(Vector2(0.0, -2.5 * (0.5 + 0.5 * sin(_t * 2.4))))
 
 
 # ───────────────────────────── 화면 구성 ─────────────────────────────
 
-## 여우 무녀: 게임 캐릭터 그림 그대로, 달을 향해 총을 살짝 들고 숨 쉬듯
+## 여우비: 게임 캐릭터 그림 그대로(이나리식 온몸 그림), 저승문 앞에 선 모습
 func _add_character() -> void:
 	_visual = CharacterVisual.new()
-	_visual.sprite_folder = "res://assets/sprites/player"
-	_visual.frame_size = 384
-	_visual.sprite_offset = Vector2(0, -103)
-	_visual.smooth_filter = true
-	_visual.upper_pivot = Vector2(-4, 106)
+	_visual.sprite_folder = "res://assets/sprites/player_inari"
+	_visual.frame_size = 160
+	_visual.sprite_offset = Vector2(0, -80)  # 칸 맨 아랫줄(발)이 노드 자리
+	_visual.smooth_filter = false
 	_visual.scale = Vector2.ONE * CHARACTER_SCALE
-	# 발(그림 칸 343줄)이 땅 위에 오도록
-	_visual.position = Vector2(CHARACTER_X, GROUND_Y - (343.0 - 192.0 - 103.0) * CHARACTER_SCALE)
+	_visual.position = Vector2(CHARACTER_X, GROUND_Y)
 	add_child(_visual)
-	_visual.setup(Player.LOWER_ANIMATIONS, Player.upper_animation_specs())
+	_visual.setup(Player.LOWER_ANIMATIONS)
 	_visual.set_facing(1)
-	_visual.play(&"idle")
-	_visual.play_upper(&"aim_high")
-	_visual.set_gun_pivot(Player.GUN_PIVOTS[Player.AimBand.HIGH])
-	_visual.set_upper_tilt(deg_to_rad(-4.0))
-	_visual.set_gun_tilt(deg_to_rad(-8.0))
+	_visual.play(&"idle")  # 조준 그림(꺾어 만든 것)은 크게 키우면 어색해서 서기 그림
 	# 발밑 그림자
 	var shadow := Polygon2D.new()
 	var pts := PackedVector2Array()
@@ -100,7 +95,7 @@ func _add_logo() -> void:
 	_logo = Control.new()
 	_logo.position = Vector2(92, 70)
 	add_child(_logo)
-	for side: float in [0.0, 1.0]:  # 여우 귀: 첫 글자 S 위에 쫑긋 (진한 테두리 · 주황 · 안쪽 크림 · 검은 귀끝)
+	for side: float in [0.0, 1.0]:  # 여우 귀: 첫 글자 "쓰" 위에 쫑긋 (진한 테두리 · 주황 · 안쪽 크림 · 검은 귀끝)
 		var x := 2.0 + side * 40.0
 		var lean := -5.0 if side == 0.0 else 5.0
 		var rim := Polygon2D.new()
@@ -131,6 +126,14 @@ func _add_logo() -> void:
 	title.position = Vector2(0, 10)
 	_logo.add_child(title)
 	_logo.move_child(title, 0)  # 귀가 글자 위에 겹쳐 보이게
+	var sub := Label.new()
+	sub.text = GAME_SUBTITLE
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", Color("ffd9c2"))
+	sub.add_theme_color_override("font_outline_color", Color("3a2050"))
+	sub.add_theme_constant_override("outline_size", 7)
+	sub.position = Vector2(14, 118)
+	_logo.add_child(sub)
 
 
 func _add_menu() -> void:
@@ -232,7 +235,7 @@ func _make_confirm_panel() -> PanelContainer:
 	yes.custom_minimum_size = Vector2(170, 52)
 	yes.pressed.connect(func() -> void:
 		Audio.play(&"ui_confirm")
-		_start(0))
+		_start(0, null, true))
 	var no := Button.new()
 	no.text = "아니요"
 	no.custom_minimum_size = Vector2(170, 52)
@@ -303,7 +306,7 @@ func _on_continue() -> void:
 
 func _on_new_game() -> void:
 	if SaveGame.load_progress().is_empty():
-		_start(0)
+		_start(0, null, true)
 	else:
 		_open(_confirm)
 
@@ -321,19 +324,26 @@ func _on_quit() -> void:
 	get_tree().quit()
 
 
-## 게임 시작: 시작 지점을 적어 두고 화면을 어둡게 한 뒤 메인 씬으로
-func _start(chapter: int, feet: Variant = null) -> void:
+## 게임 시작: 시작 지점을 적어 두고 화면을 어둡게 한 뒤 메인 씬으로.
+## prologue 면 본 이야기를 모두 잊고 프롤로그·사건 이야기 무대를 거쳐 제1장으로.
+func _start(chapter: int, feet: Variant = null, prologue: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
 	SaveGame.pending = {"chapter": chapter}
 	if feet != null:
 		SaveGame.pending["feet"] = feet
+	var scene := MAIN_SCENE
+	if prologue:
+		SaveGame.reset_story()
+		SaveGame.pending["story"] = [&"prologue", &"incident"]
+		SaveGame.pending["then"] = MAIN_SCENE
+		scene = STORY_SCENE
 	Audio.stop_music(0.6)
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.55)
 	await tw.finished
-	get_tree().change_scene_to_file(MAIN_SCENE)
+	get_tree().change_scene_to_file(scene)
 
 
 func _unhandled_input(event: InputEvent) -> void:

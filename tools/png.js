@@ -1,4 +1,4 @@
-// Minimal PNG read/write (8-bit RGB/RGBA, non-interlaced) — no dependencies.
+// Minimal PNG read/write (8-bit RGB/RGBA/팔레트, non-interlaced) — no dependencies.
 'use strict';
 const fs = require('fs');
 const zlib = require('zlib');
@@ -8,15 +8,18 @@ function decode(file) {
   if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG: ' + file);
   let off = 8, w = 0, h = 0, depth = 0, type = 0, interlace = 0;
   const idat = [];
+  let plte = null, trns = null;
   while (off < buf.length) {
     const len = buf.readUInt32BE(off), kind = buf.toString('ascii', off + 4, off + 8), data = buf.subarray(off + 8, off + 8 + len);
     if (kind === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); depth = data[8]; type = data[9]; interlace = data[12]; }
     else if (kind === 'IDAT') idat.push(data);
+    else if (kind === 'PLTE') plte = data;
+    else if (kind === 'tRNS') trns = data;
     else if (kind === 'IEND') break;
     off += 12 + len;
   }
-  if (depth !== 8 || interlace !== 0 || (type !== 2 && type !== 6)) throw new Error(`unsupported PNG (depth ${depth}, type ${type}, interlace ${interlace})`);
-  const bpp = type === 6 ? 4 : 3, stride = w * bpp;
+  if (depth !== 8 || interlace !== 0 || (type !== 2 && type !== 6 && type !== 3)) throw new Error(`unsupported PNG (depth ${depth}, type ${type}, interlace ${interlace})`);
+  const bpp = type === 6 ? 4 : type === 3 ? 1 : 3, stride = w * bpp;
   const raw = zlib.inflateSync(Buffer.concat(idat));
   const out = new Uint8ClampedArray(w * h * 4), prev = Buffer.alloc(stride), cur = Buffer.alloc(stride);
   for (let y = 0; y < h; y++) {
@@ -31,6 +34,11 @@ function decode(file) {
     }
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 4;
+      if (type === 3) {  // 팔레트: 색 번호 → PLTE 색 + tRNS 투명도
+        const k = cur[x];
+        out[o] = plte[k * 3]; out[o + 1] = plte[k * 3 + 1]; out[o + 2] = plte[k * 3 + 2]; out[o + 3] = trns && k < trns.length ? trns[k] : 255;
+        continue;
+      }
       out[o] = cur[x * bpp]; out[o + 1] = cur[x * bpp + 1]; out[o + 2] = cur[x * bpp + 2]; out[o + 3] = bpp === 4 ? cur[x * bpp + 3] : 255;
     }
     cur.copy(prev);

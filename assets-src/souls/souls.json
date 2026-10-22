@@ -1,0 +1,95 @@
+{
+ "grandma": {
+  "size": [
+   54,
+   82
+  ],
+  "anchor": [
+   27,
+   81
+  ],
+  "scale": 0.179
+ },
+ "child": {
+  "size": [
+   50,
+   64
+  ],
+  "anchor": [
+   25,
+   63
+  ],
+  "scale": 0.1598,
+  "pinwheel": [
+   39.1,
+   25.9,
+   8.9
+  ]
+ },
+ "child_hand": {
+  "size": [
+   50,
+   64
+  ],
+  "anchor": [
+   25,
+   63
+  ],
+  "scale": 0.1598
+ },
+ "wanderer": {
+  "size": [
+   46,
+   94
+  ],
+  "anchor": [
+   23,
+   93
+  ],
+  "scale": 0.1855
+ },
+ "light_peach": {
+  "size": [
+   25,
+   32
+  ],
+  "anchor": [
+   12.5,
+   19.5
+  ],
+  "scale": 0.1714
+ },
+ "light_cyan": {
+  "size": [
+   23,
+   32
+  ],
+  "anchor": [
+   11.5,
+   20.5
+  ],
+  "scale": 0.1579
+ },
+ "light_yellow": {
+  "size": [
+   23,
+   32
+  ],
+  "anchor": [
+   11.5,
+   20.5
+  ],
+  "scale": 0.1563
+ },
+ "light_pink": {
+  "size": [
+   23,
+   32
+  ],
+  "anchor": [
+   11.5,
+   20.5
+  ],
+  "scale": 0.1508
+ }
+}

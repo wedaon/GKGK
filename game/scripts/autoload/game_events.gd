@@ -36,4 +36,5 @@ signal rifle_reloaded
 ## 적이 공격 예비 동작을 시작함 / 공격을 휘두름 (적 위치)
 signal enemy_telegraph(position: Vector2)
 signal enemy_attacked(position: Vector2)
-
+## 따라오던 풀린 넋들이 석등(또는 장 끝 문)에서 하늘로 올라감 (올라간 수, 석등 빛 위치)
+signal souls_guided(count: int, position: Vector2)

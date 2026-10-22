@@ -105,10 +105,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		open()
 
 
-## 장이 넘어가는 중(화면이 어두울 때)에는 멈추지 않는다
+## 장이 넘어가는 중(화면이 어두울 때)이나 이야기 대화 중에는 멈추지 않는다 (대화는 Esc 로 건너뛴다)
 func _can_pause() -> bool:
 	var main := get_tree().get_first_node_in_group(&"main")
-	return main == null or not bool(main.get("_transitioning"))
+	if main == null:
+		return true
+	if main.has_method(&"is_story_active") and main.is_story_active():
+		return false
+	return not bool(main.get("_transitioning"))
 
 
 func _restart_checkpoint() -> void:

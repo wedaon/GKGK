@@ -41,8 +41,8 @@ const RETICLE_DEFAULT := Color(0.85, 0.88, 0.95)
 ## 레이캐스트 대상: world(1) | enemy(8)
 @export_flags_2d_physics var hit_mask: int = 1 | 8
 @export var tracer_time: float = 0.12
-## 처치 순간 히트스톱(타격감 연출, 슬로모션 아님). 0 이면 끔
-@export var kill_hit_stop: float = 0.05
+## 처치 순간 히트스톱(타격감 연출, 슬로모션 아님 — 그동안 시간이 완전히 멈춘다). 0 이면 끔
+@export var kill_hit_stop: float = 0.085
 
 @export_group("Recoil Movement")
 ## 반동 속력: 조준 반대 방향으로 튕겨 나간다 (참고: 점프 초기속도 ≈ 589)
@@ -140,7 +140,7 @@ func try_fire() -> bool:
 	_tracers.append({"from": muzzle, "to": hit_point, "t": tracer_time})
 	_apply_recoil_movement()
 	if kills > 0 and kill_hit_stop > 0.0:
-		HitStop.trigger(kill_hit_stop, 0.05)
+		HitStop.trigger(kill_hit_stop, 0.0)
 	fired.emit(muzzle, hit_point, kills)
 	GameEvents.shot_fired.emit(muzzle, hit_point, kills > 0)
 	if kills >= 2:

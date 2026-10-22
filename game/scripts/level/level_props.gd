@@ -257,35 +257,49 @@ static func stone_lantern(ci: CanvasItem, feet: Vector2) -> void:
 	px(ci, o, -1, -30, 1, 1, STONE_H)
 
 
-## 체크포인트: 나무 기둥에 매단 초롱. 불이 켜지면 따뜻한 주황 (넋들의 피난처)
+## 체크포인트 석등: 기둥에 금줄(새끼줄 + 흰 종이 시데)을 두른 조금 큰 석등. 처음엔 창이 어둡고,
+## 여우비가 지나가면 혼불이 켜져 따뜻한 주황빛이 난다 (풀린 넋들이 이 불을 따라 하늘로 올라간다).
 static func checkpoint(ci: CanvasItem, feet: Vector2, active: bool) -> void:
 	var o := snap(feet)
-	px(ci, o, -2, -32, 2, 32, WOOD_M)  # 기둥
-	px(ci, o, -2, -32, 1, 32, WOOD_L)
-	px(ci, o, -3, -2, 4, 2, WOOD_D)
-	px(ci, o, -2, -32, 12, 2, WOOD_M)  # 팔
-	px(ci, o, -2, -32, 12, 1, WOOD_L)
-	px(ci, o, 6, -30, 1, 3, ROPE)  # 고리 줄
-	var paper := LANTERN_ON if active else LANTERN_OFF
-	var hi := LANTERN_ON_HI if active else LANTERN_OFF_HI
-	var rib := LANTERN_RIB_ON if active else STONE_D
-	px(ci, o, 4, -27, 5, 1, BEAM)  # 위 테
-	for row in 9:
-		var w := 5 if row == 0 or row == 8 else 7
-		var y := -26 + row
-		px(ci, o, 6.5 - w * 0.5, y, w, 1, rib if row % 2 == 1 else paper)
-	px(ci, o, 4, -25, 1, 7, hi)
-	px(ci, o, 5, -24, 1, 5, hi)
-	if active:
-		px(ci, o, 6, -24, 1, 4, RED_M)  # 등에 쓴 글자
-		px(ci, o, 7, -23, 1, 1, RED_M)
-	px(ci, o, 4, -17, 5, 1, BEAM)  # 아래 테
-	px(ci, o, 6, -16, 1, 3, RED_M)  # 술
+	px(ci, o, -7, -3, 14, 3, STONE_D)  # 받침
+	px(ci, o, -7, -3, 14, 1, STONE_M)
+	px(ci, o, -5, -5, 10, 2, STONE_M)
+	px(ci, o, -5, -5, 10, 1, STONE_L)
+	px(ci, o, -2, -18, 4, 13, STONE_M)  # 기둥
+	px(ci, o, -2, -18, 1, 13, STONE_L)
+	px(ci, o, 1, -18, 1, 13, STONE_D)
+	px(ci, o, -4, -13, 8, 2, ROPE)  # 금줄
+	px(ci, o, -4, -13, 8, 1, ROPE_H)
+	for sx: int in [-3, 2]:  # 시데 (지그재그 흰 종이)
+		px(ci, o, sx, -11, 1, 1, PAPER)
+		px(ci, o, sx + 1, -10, 1, 1, PAPER)
+		px(ci, o, sx, -9, 1, 1, PAPER)
+		px(ci, o, sx + 1, -8, 1, 1, PAPER_SHADE)
+	px(ci, o, -5, -20, 10, 2, STONE_D)  # 중대
+	px(ci, o, -5, -20, 10, 1, STONE_L)
+	px(ci, o, -5, -28, 10, 8, STONE_M)  # 화대
+	px(ci, o, -5, -28, 1, 8, STONE_L)
+	px(ci, o, 4, -28, 1, 8, STONE_D)
+	if active:  # 창: 켜지면 혼불이 주황빛으로
+		px(ci, o, -3, -26, 6, 5, LANTERN_ON)
+		px(ci, o, -2, -25, 4, 3, LANTERN_ON_HI)
+		px(ci, o, -1, -24, 2, 2, Color.WHITE)
+	else:
+		px(ci, o, -3, -26, 6, 5, Color("141232"))
+		px(ci, o, -1, -22, 2, 1, Color("3a3168"))  # 꺼진 불씨
+	px(ci, o, -1, -26, 2, 5, STONE_D if not active else Color(STONE_D, 0.55))  # 창살
+	px(ci, o, -7, -30, 14, 2, STONE_D)  # 갓
+	px(ci, o, -6, -31, 12, 1, STONE_M)
+	px(ci, o, -4, -32, 8, 1, STONE_L)
+	px(ci, o, -8, -31, 1, 1, STONE_D)  # 들린 귀퉁이
+	px(ci, o, 7, -31, 1, 1, STONE_D)
+	px(ci, o, -1, -35, 2, 3, STONE_M)  # 보주
+	px(ci, o, -1, -35, 1, 1, STONE_H)
 
 
-## 체크포인트 초롱 가운데 (빛 번짐 위치)
+## 체크포인트 석등 창 가운데 (빛 번짐 · 넋이 올라가는 자리)
 static func checkpoint_light(feet: Vector2) -> Vector2:
-	return snap(feet) + Vector2(6.5, -21.5) * PX
+	return snap(feet) + Vector2(0, -23.5) * PX
 
 
 # ───────────────────────────── 넋의 강변 소품 ─────────────────────────────
@@ -484,6 +498,42 @@ static func _bridge_lamp_units(posts: Array[int], left_end: int, seed: int) -> A
 		if hashi(seed, posts[i]) % 3 == 0 or (i == 0 and left_end != END_BROKEN):
 			out.append(posts[i] + 3)
 	return out
+
+
+# ───────────────────────────── 나루터 ─────────────────────────────
+
+## 묶여 있는 빈 나룻배 (사공이 숨어 버려 아무도 없다). feet = 물 위 배 가운데. 이물(왼쪽)에서 기둥까지 밧줄을 맨다.
+## rope_x: 밧줄을 맬 기둥 면 (feet 기준 월드 x, 0 이면 밧줄 없음). 배 아랫부분은 앞쪽 강물 층이 덮는다.
+static func ferry_boat(ci: CanvasItem, feet: Vector2, rope_x: float = 0.0) -> void:
+	var o := snap(feet)
+	px(ci, o, -17, 0, 34, 3, WOOD_D)  # 물속 바닥
+	px(ci, o, -19, -4, 38, 4, WOOD_M)  # 뱃전
+	px(ci, o, -19, -2, 38, 1, WOOD_D)  # 판자 이음
+	px(ci, o, -19, -4, 38, 1, WOOD_L)
+	px(ci, o, -18, -6, 36, 1, WOOD_D)  # 건너편 뱃전 안쪽
+	px(ci, o, -20, -5, 40, 1, WOOD_H)  # 테두리
+	px(ci, o, -22, -6, 3, 1, WOOD_L)  # 이물 (들린 뱃머리)
+	px(ci, o, -23, -7, 2, 1, WOOD_L)
+	px(ci, o, -24, -8, 2, 1, WOOD_H)
+	px(ci, o, -21, -5, 2, 2, WOOD_M)
+	px(ci, o, 19, -7, 2, 3, WOOD_M)  # 고물
+	px(ci, o, 19, -7, 2, 1, WOOD_L)
+	px(ci, o, 16, -21, 1, 16, WOOD_M)  # 등 걸이
+	px(ci, o, 16, -21, 4, 1, WOOD_M)
+	px(ci, o, 19, -20, 1, 1, ROPE)
+	px(ci, o, 18, -19, 3, 1, BEAM)  # 꺼진 초롱
+	px(ci, o, 18, -18, 3, 4, LANTERN_OFF)
+	px(ci, o, 18, -17, 1, 2, LANTERN_OFF_HI)
+	px(ci, o, 18, -14, 3, 1, BEAM)
+	px(ci, o, 19, -13, 1, 2, RED_M)
+	if rope_x < 0.0:  # 이물에서 기둥까지 처진 밧줄
+		var a := Vector2(-24, -8)
+		var b := Vector2(rope_x / PX, -12)
+		var steps := int(absf(b.x - a.x))
+		for i in steps + 1:
+			var k := float(i) / maxf(steps, 1)
+			px(ci, o, roundf(lerpf(a.x, b.x, k)), roundf(lerpf(a.y, b.y, k) + sin(k * PI) * 4.0), 1, 1, ROPE_H if i % 4 == 0 else ROPE)
+		px(ci, o, roundf(b.x) - 1, -13, 2, 3, ROPE)  # 기둥에 감은 매듭
 
 
 # ───────────────────────────── 저승문 (다음 장으로 가는 출구) ─────────────────────────────

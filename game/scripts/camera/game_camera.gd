@@ -23,9 +23,9 @@ extends Camera2D
 
 @export_group("Dynamic Zoom")
 ## 기본 줌. 2.0 이면 화면이 타일 그림 320×180점(INARI 와 같은 해상도) — 굵은 픽셀 주인공을 쓸 때 시험해 봄
-@export var base_zoom: float = 1.6
+@export var base_zoom: float = 2.0
 ## 최고 속력 구간의 줌 (작을수록 넓게 보임)
-@export var fast_zoom: float = 1.15
+@export var fast_zoom: float = 1.45
 @export var zoom_speed_start: float = 350.0
 @export var zoom_speed_full: float = 1300.0
 @export var zoom_sharpness: float = 3.0
@@ -46,7 +46,7 @@ var trauma: float = 0.0
 var _target: Node2D
 var _focus: Vector2 = Vector2.ZERO
 var _lead: Vector2 = Vector2.ZERO
-var _zoom_level: float = 1.6
+var _zoom_level: float = 2.0
 var _punch_zoom: float = 0.0
 var _punch_zoom_velocity: float = 0.0
 var _kick: Vector2 = Vector2.ZERO
@@ -67,6 +67,7 @@ func _ready() -> void:
 	GameEvents.shot_fired.connect(_on_shot_fired)
 	GameEvents.speed_barrier_broken.connect(_on_speed_barrier_broken)
 	GameEvents.enemy_killed.connect(_on_enemy_killed)
+	GameEvents.multi_kill.connect(_on_multi_kill)
 	GameEvents.player_died.connect(_on_player_died)
 	GameEvents.player_damaged.connect(_on_player_damaged)
 	GameEvents.player_landed.connect(_on_player_landed)
@@ -152,8 +153,8 @@ func _target_velocity() -> Vector2:
 # ───────────────────────────── 이벤트 → 연출 ─────────────────────────────
 
 func _on_shot_fired(origin: Vector2, hit_point: Vector2, _hit_enemy: bool) -> void:
-	add_trauma(0.14)
-	kick(origin - hit_point, 7.0)  # 사격 반대 방향으로 화면이 밀렸다 복귀 → 반동감
+	add_trauma(0.22)
+	kick(origin - hit_point, 11.0)  # 사격 반대 방향으로 화면이 밀렸다 복귀 → 반동감
 
 
 func _on_speed_barrier_broken(_speed: float) -> void:
@@ -162,8 +163,16 @@ func _on_speed_barrier_broken(_speed: float) -> void:
 
 
 func _on_enemy_killed(_enemy: Node2D, _position: Vector2) -> void:
-	add_trauma(0.35)
-	punch_zoom(0.15)
+	add_trauma(0.55)
+	punch_zoom(0.24)
+	if _target is Player:  # 탄이 날아간 쪽으로 화면을 한 번 더 민다 → 꽂히는 느낌
+		kick((_target as Player).rifle.aim_direction, 9.0)
+
+
+## 한 발에 여럿: 더 세게
+func _on_multi_kill(count: int, _position: Vector2) -> void:
+	add_trauma(0.25 + 0.1 * float(count))
+	punch_zoom(0.32)
 
 
 func _on_player_died(_position: Vector2) -> void:

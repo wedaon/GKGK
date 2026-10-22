@@ -58,7 +58,7 @@ func apply() -> void:
 		var index := AudioServer.get_bus_index(pair[0])
 		if index >= 0:
 			AudioServer.set_bus_volume_db(index, bus_db(pair[1]))
-			AudioServer.set_bus_mute(index, pair[1] <= 0.001)
+			AudioServer.set_bus_mute(index, pair[1] <= 0.001 or (pair[0] == &"Master" and Audio.MUTED))
 	if DisplayServer.get_name() != "headless":
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != mode:

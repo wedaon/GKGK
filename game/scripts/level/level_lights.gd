@@ -1,6 +1,6 @@
 class_name LevelLights
 extends Node2D
-## 레벨의 빛 번짐 (더하기 섞기): 석등의 푸른 혼불, 다리 초롱, 체크포인트 초롱과 그 곁을 도는 넋들,
+## 레벨의 빛 번짐 (더하기 섞기): 석등의 푸른 혼불, 다리 초롱, 체크포인트 석등의 주황 불과 그 곁을 도는 넋들,
 ## 저승문 안쪽의 빛 장막. 체크포인트에 불이 붙는 순간엔 빛 고리가 퍼지고 넋들이 모여든다.
 
 const SPIRIT := Color(0.7, 0.95, 1.0)
@@ -91,7 +91,7 @@ func _halo(p: Vector2, radius: float, color: Color, strength: float) -> void:
 	LevelProps.soft_blob(self, p, Vector2(radius, radius) * 0.45, Color(color, strength * 1.2))
 
 
-## 불 켜진 초롱 곁을 도는 넋 4개 (꼬리를 끌며 타원을 그린다)
+## 불 켜진 체크포인트 석등 곁을 도는 넋 4개 (꼬리를 끌며 타원을 그린다)
 func _orbiting_souls(center: Vector2) -> void:
 	for i in 4:
 		var a := _t * (0.9 + i * 0.13) + i * TAU / 4.0

@@ -57,6 +57,32 @@ func finish_game(last_chapter: int) -> void:
 	cfg.save(path)
 
 
+## 이야기: 이미 본 이야기 지점(StoryScript 의 id)은 다시 띄우지 않는다
+func story_seen(id: String) -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return false
+	return (cfg.get_value("story", "seen", PackedStringArray()) as PackedStringArray).has(id)
+
+
+func mark_story_seen(id: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	var seen: PackedStringArray = cfg.get_value("story", "seen", PackedStringArray())
+	if not seen.has(id):
+		seen.append(id)
+		cfg.set_value("story", "seen", seen)
+		cfg.save(path)
+
+
+## 처음부터 시작할 때: 본 이야기를 모두 잊는다
+func reset_story() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK and cfg.has_section("story"):
+		cfg.erase_section("story")
+		cfg.save(path)
+
+
 func clear() -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

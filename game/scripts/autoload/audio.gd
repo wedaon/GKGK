@@ -20,6 +20,9 @@ const PITCH_JITTER := {&"shoot": 0.04, &"step": 0.12, &"jump": 0.05, &"land": 0.
 const MIN_INTERVAL := 0.045
 const CHAPTER_MUSIC: Array[StringName] = [&"ch1", &"ch2", &"ch3"]
 const VOICES := 14
+## 소리를 잠시 모두 꺼 둔다 (2026-10-22 사용자 요청 "사운드 아직은 꺼 주고"). 효과음·음악을 고르는 규칙은 그대로 두고
+## 마스터 버스만 음소거한다 (Settings.apply 가 함께 본다). 다시 켜려면 false 로.
+const MUTED := true
 ## 일시정지 중 배경음악을 줄이는 양 (dB)
 const PAUSE_DUCK_DB := -8.0
 

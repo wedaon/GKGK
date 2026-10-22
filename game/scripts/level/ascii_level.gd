@@ -3,10 +3,11 @@ extends Node2D
 ## ASCII 맵으로 지형(StaticBody2D), 적, 체크포인트, 출구를 생성한다 — 텍스트만으로 레벨을 편집하기 위함.
 ## 범례 (앞 격자):
 ##   '#' 바위 벽/바닥   '=' 나무다리(충돌은 벽과 같음)   '.' 빈 공간   '~' 강물(빈 공간, 빠지면 구덩이)
-##   'P' 플레이어 시작점(발 위치)   'C' 체크포인트(초롱)   'X' 저승문 = 다음 장으로 가는 출구
+##   'P' 플레이어 시작점(발 위치)   'C' 체크포인트(석등 — 지나가면 불이 켜진다)   'X' 장 끝 문 = 다음 장으로 가는 출구 (마지막 장은 저승문)
+##   'N' 이야기 속 인물이 서는 자리 (누가 서는지는 LevelCatalog 의 "npcs" 순서, 세우는 건 StoryDirector)
 ##   적 (EnemyKinds): 'E' 초롱 요괴  'A' 아귀  'O' 우두 옥졸  'K' 까마귀 텐구  'F' 업화 해골
 ##   장식(충돌 없음, 그 칸 바닥에 선다): 'T' 도리이  'I' 천 개의 도리이(터널 한 칸)  'L' 석등  'J' 지장보살
-##                                      'S' 돌탑  'G' 무덤  'H' 작은 사당  'Y' 떠도는 넋
+##                                      'S' 돌탑  'G' 무덤  'H' 작은 사당  'Y' 떠도는 넋  'B' 묶여 있는 빈 나룻배(칸 바닥 = 물 위)
 ## 맵 파일에 '---' 줄이 있으면 그 아래는 뒤 격자: '%' 뒷벽(배경 바위), '.' 없음. 크기는 앞 격자와 같아야 한다.
 ## 가로로 이어진 벽/다리 칸은 하나의 사각형 충돌체로 병합해 충돌체 수를 줄인다.
 ## 플레이어가 리스폰하면(GameEvents.player_respawned) 모든 적을 되살린다 — 1HP 방 리셋.
@@ -35,8 +36,8 @@ const MIST := Color(0.45, 0.72, 1.0)
 
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 4
-const LEGEND := ".#=~PECXTILJSGHYAOKF"
-const DECOR := "TILJSGHY"
+const LEGEND := ".#=~PECXNTILJSGHYBAOKF"
+const DECOR := "TILJSGHYB"
 ## 맵 밖으로 이어 그리는 줄 수 (위: 카메라 위쪽 한계 400px, 아래: 200px 를 덮도록)
 const EXTEND_UP := 14
 const EXTEND_DOWN := 8
@@ -72,6 +73,8 @@ var enemies: Array[Enemy] = []
 var bounds: Rect2 = Rect2()
 ## 저승문(출구) 발 위치들
 var exits: Array[Vector2] = []
+## 이야기 속 인물이 서는 자리 ('N' 칸의 발 위치, 왼쪽부터)
+var npc_spots: Array[Vector2] = []
 
 var _rows: PackedStringArray = PackedStringArray()
 ## 뒤 격자 ('%' 뒷벽). 없으면 비어 있음
@@ -106,6 +109,7 @@ func load_map(path: String) -> void:
 	player_spawn = Vector2.ZERO
 	enemies.clear()
 	exits.clear()
+	npc_spots.clear()
 	_rects.clear()
 	_checkpoints.clear()
 	_decor.clear()
@@ -146,9 +150,12 @@ func build() -> void:
 				_add_checkpoint(feet)
 			elif ch == "X":
 				_add_exit(feet)
+			elif ch == "N":
+				npc_spots.append(feet)
 			elif DECOR.contains(ch):
 				_decor.append({"kind": ch, "feet": feet, "col": col, "row": row})
 			col += 1
+	npc_spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)  # 맵은 위 줄부터 읽으므로 왼쪽부터로 다시 줄 세운다
 	_find_bridges()
 	_find_water()
 	if back_tileset != null and not _back.is_empty():
@@ -416,6 +423,8 @@ func _draw() -> void:
 				LevelProps.torii(self, decor["feet"], decor["col"])
 			"I":
 				LevelProps.tunnel_torii(self, decor["feet"], decor["col"])
+			"B":
+				LevelProps.ferry_boat(self, decor["feet"], _boat_rope_x(decor["col"], decor["row"]))
 	for feet in exits:
 		LevelProps.exit_gate(self, feet)
 	var cols := _rows[0].length()
@@ -444,6 +453,14 @@ func _draw() -> void:
 				LevelProps.hokora(self, feet)
 	for checkpoint in _checkpoints:
 		LevelProps.checkpoint(self, checkpoint["feet"], checkpoint["active"])
+
+
+## 나룻배 밧줄을 맬 기둥: 같은 줄 왼쪽 가장 가까운 바위 칸의 오른쪽 면 (배 발 위치 기준 x, 없으면 0)
+func _boat_rope_x(col: int, row: int) -> float:
+	for k in range(1, 7):
+		if _cell(col - k, row) == "#":
+			return -(k - 0.5) * tile_size
+	return 0.0
 
 
 ## 다리 초롱 위치 (LevelLights 가 읽는다)
@@ -651,6 +668,9 @@ func _add_dressing() -> void:
 	for feet in exits:
 		for dc in range(-3, 4):
 			occupied[Vector2i(int(feet.x / ts) + dc, int(feet.y / ts) - 1)] = true
+	for feet in npc_spots:
+		for dc in range(-1, 2):
+			occupied[Vector2i(int(feet.x / ts) + dc, int(feet.y / ts) - 1)] = true
 	var spawn_cell := Vector2i(int(player_spawn.x / ts), int(player_spawn.y / ts) - 1)
 	occupied[spawn_cell] = true
 	var last := _rows.size() - 1
@@ -670,6 +690,7 @@ func _add_dressing() -> void:
 				flora.roots.append(Vector3(top.x, (r + 1) * ts, c * 11 + r))
 	var ghosts := LevelFlora.new()  # 떠도는 넋은 지형·소품 뒤에 (바위 속으로 겹쳐 보이지 않게)
 	ghosts.z_index = -1
+	ghosts.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # 떠도는 넋 그림은 부드럽게
 	for decor in _decor:
 		if decor["kind"] == "Y":
 			ghosts.souls.append(Vector3(decor["feet"].x, decor["feet"].y, decor["col"] * 13 + decor["row"]))

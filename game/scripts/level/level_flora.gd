@@ -126,7 +126,7 @@ func _pinwheel(p: Vector2) -> void:
 	draw_rect(Rect2(hub - Vector2(1, 1), Vector2(2, 2)), LevelProps.GOLD)
 
 
-## 떠도는 넋: 천천히 오가며 떠 있고, 몸 전체가 숨 쉬듯 옅어졌다 짙어진다
+## 떠도는 넋 (Gemini 시안 그림 SoulArt "wanderer"): 천천히 오가며 떠 있고, 몸 전체가 숨 쉬듯 옅어졌다 짙어진다
 func _wandering_soul(s: Vector3) -> void:
 	var seed := int(s.z)
 	var phase := float(seed % 97) * 0.37
@@ -137,9 +137,7 @@ func _wandering_soul(s: Vector3) -> void:
 	var f := 0.75 + 0.25 * sin(_t * 3.1 + phase)
 	draw_set_transform(Vector2.ZERO)
 	LevelProps.soft_blob(self, base + Vector2(0, -30), Vector2(30, 38), Color(0.7, 0.95, 1.0, 0.1 * f))
-	var b: Baked = _baked["ghost"][0]
-	draw_set_transform(base, 0.0, Vector2(PX * facing, PX))
-	draw_texture(b.texture, -b.origin, Color(1, 1, 1, 0.7 * f))
+	SoulArt.draw(self, &"wanderer", base, 1.0, facing < 0.0, Color(1, 1, 1, 0.78 * f))
 
 
 # ───────────────────────────── 그림 굽기 ─────────────────────────────
@@ -154,7 +152,6 @@ static func _ensure_baked() -> void:
 		_baked["grass"].append(_bake_grass(v))
 		_baked["reed"].append(_bake_reed(v))
 		_baked["root"].append(_bake_root(v))
-	_baked["ghost"] = [_bake_ghost()]
 
 
 ## 그림 픽셀 좌표(밑동 기준, 위가 음수)로 사각형 칠하기
@@ -241,38 +238,4 @@ static func _bake_root(v: int) -> Baked:
 			_paint(img, o, x, k, 1, 1, ROOT)
 		if LevelProps.hashi(v, i + 40) % 3 != 0:
 			_paint(img, o, x, length, 1, 1, ROOT_TIP)
-	return Baked.new(img, o)
-
-
-## 떠도는 넋: 흰 수의에 이마의 세모 천(죽은 이의 표시), 긴 머리, 앞으로 축 늘어뜨린 손,
-## 발 대신 뒤로 휘며 흐려지는 꼬리. 그릴 때 전체 투명도를 한 번 더 곱한다.
-static func _bake_ghost() -> Baked:
-	var img := Image.create(14, 28, false, Image.FORMAT_RGBA8)
-	var o := Vector2i(5, 30)
-	var robe := Color(0.88, 0.96, 1.0, 0.6)
-	var lit := Color(0.97, 1.0, 1.0, 0.86)
-	var shade := Color(0.58, 0.7, 0.95, 0.6)
-	var hair := Color(0.06, 0.08, 0.18, 0.86)
-	var tail := [[-10, -4, 8], [-9, -4, 7], [-8, -5, 6], [-7, -5, 5], [-6, -6, 4], [-5, -6, 3], [-4, -7, 2], [-3, -7, 1]]
-	for k in tail.size():
-		var row: Array = tail[k]
-		_paint(img, o, row[1], row[0], row[2], 1, Color(robe, robe.a * (1.0 - k / 9.0)))
-	_paint(img, o, -4, -22, 8, 12, robe)
-	_paint(img, o, -4, -22, 1, 12, shade)
-	_paint(img, o, 3, -22, 1, 12, lit)
-	_paint(img, o, -1, -22, 1, 3, shade)  # 깃 (V 자)
-	_paint(img, o, 0, -20, 1, 2, shade)
-	_paint(img, o, 1, -22, 1, 1, shade)
-	_paint(img, o, -4, -15, 8, 1, shade)  # 허리띠
-	_paint(img, o, 2, -20, 4, 2, robe)  # 앞으로 뻗은 팔
-	_paint(img, o, 5, -19, 2, 2, lit)
-	_paint(img, o, 6, -17, 1, 2, lit)  # 축 늘어진 손
-	_paint(img, o, 5, -17, 1, 1, robe)
-	_paint(img, o, -2, -28, 5, 6, Color(0.9, 0.97, 1.0, 0.8))  # 얼굴
-	_paint(img, o, -3, -29, 5, 2, hair)
-	_paint(img, o, -4, -28, 2, 11, hair)
-	_paint(img, o, -3, -27, 1, 3, hair)
-	_paint(img, o, 2, -26, 1, 4, hair)  # 얼굴을 가리는 앞머리
-	_paint(img, o, 0, -28, 3, 1, Color(1, 1, 1, 1))  # 이마의 흰 세모 천
-	_paint(img, o, 1, -27, 1, 1, Color(1, 1, 1, 1))
 	return Baked.new(img, o)

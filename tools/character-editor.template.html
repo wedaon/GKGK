@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캐릭터 파트 편집기</title>
+<style>
+:root {
+  --bg: #17142a; --panel: #221d3b; --panel2: #2b2449; --line: #3a3360; --text: #ece8ff; --muted: #a59fc8;
+  --accent: #ff5468; --accent2: #ffb347; --ok: #6fe3b0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; font-size: 14px; }
+header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 18px; margin: 0; }
+header .keys { color: var(--muted); font-size: 12px; }
+header .keys b { color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-weight: 600; }
+main { display: grid; grid-template-columns: 200px minmax(320px, 1fr) 320px; gap: 12px; padding: 12px; }
+@media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.box h2 { font-size: 13px; margin: 14px 0 8px; color: var(--accent2); }
+.box h2:first-child { margin-top: 0; }
+button, select { background: #2e2750; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.warn { border-color: #a33; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tools button { text-align: left; }
+.tools button kbd { float: right; color: var(--muted); font-size: 11px; }
+.tools button.on kbd { color: #fff; }
+.row { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.row label { font-size: 13px; color: var(--muted); min-width: 52px; }
+input[type=range] { flex: 1; accent-color: var(--accent); min-width: 80px; }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.canvasWrap { position: relative; width: min(100%, calc(100vh - 150px)); aspect-ratio: 1; }
+#view { width: 100%; height: 100%; image-rendering: pixelated; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; display: block; }
+#compareTag { position: absolute; top: 10px; left: 10px; background: #000a; padding: 3px 8px; border-radius: 6px; font-size: 12px; display: none; }
+#status { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; }
+.frames { display: flex; gap: 4px; }
+.parts { display: flex; flex-direction: column; gap: 2px; }
+.part { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+.part:hover { background: var(--panel2); }
+.part.sel { border-color: var(--accent); background: #34284f; }
+.part .sw { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #0006; flex: none; }
+.part .name { flex: 1; }
+.part .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); visibility: hidden; }
+.part.changed .dot { visibility: visible; }
+.part .eye { background: none; border: none; padding: 0 2px; font-size: 15px; opacity: 0.85; }
+.part.hidden .name { opacity: 0.45; text-decoration: line-through; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips span { width: 24px; height: 24px; border-radius: 6px; border: 2px solid #0008; cursor: pointer; }
+.chips span:hover { border-color: #fff; }
+.chips span.orig { background: repeating-linear-gradient(45deg, #ccc 0 4px, #888 4px 8px); }
+.pad { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; }
+.pad button { padding: 4px 0; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 8px 0; }
+.small { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.preview { display: flex; gap: 12px; align-items: flex-end; }
+.preview canvas { image-rendering: pixelated; border-radius: 6px; background: #241b44; }
+#edit.none { opacity: 0.35; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>캐릭터 파트 편집기</h1>
+  <span class="keys">파트 클릭 → 오른쪽에서 바꾸기 · <b>우클릭</b> 언제든 파트 고르기 · <b>Alt+클릭</b> 스포이드 · <b>Space</b> 누르고 있으면 원본 · <b>화살표</b> 파트 옮기기 · <b>Ctrl+Z</b> 되돌리기</span>
+</header>
+<main>
+  <section class="box">
+    <h2>그림</h2>
+    <div class="row"><select id="pose" style="width:100%"></select></div>
+    <div class="row frames" id="frames"></div>
+    <div class="row"><button id="loadBtn" style="width:100%">다른 PNG 불러오기…</button><input type="file" id="file" accept="image/png" hidden></div>
+    <h2>도구</h2>
+    <div class="tools">
+      <button data-tool="select" class="on">파트 고르기<kbd>V</kbd></button>
+      <button data-tool="pencil">연필<kbd>B</kbd></button>
+      <button data-tool="eraser">지우개<kbd>E</kbd></button>
+      <button data-tool="picker">스포이드<kbd>I</kbd></button>
+      <button data-tool="assign">파트 지정<kbd>G</kbd></button>
+      <button data-tool="move">파트 끌기<kbd>M</kbd></button>
+    </div>
+    <div class="row"><label>붓 크기</label><input type="range" id="brush" min="1" max="6" value="1"><span id="brushv">1</span></div>
+    <div class="row"><label>연필 색</label><input type="color" id="color" value="#ff5468"></div>
+    <div class="chips" id="penChips"></div>
+    <p class="small">'파트 지정'은 자동으로 나눈 파트가 틀렸을 때, 칠한 칸을 고른 파트로 옮깁니다.</p>
+    <h2>배경</h2>
+    <div class="row">
+      <button data-bg="night" class="on">게임 밤</button><button data-bg="check">체크</button><button data-bg="light">밝게</button>
+    </div>
+    <h2>되돌리기</h2>
+    <div class="row"><button id="undo">↶ 되돌리기</button><button id="redo">↷ 다시</button></div>
+    <div class="row"><button id="resetAll" class="warn" style="width:100%">처음 상태로 (모두)</button></div>
+    <p class="small" id="saveNote">작업은 이 브라우저에 자동 저장됩니다.</p>
+  </section>
+
+  <section class="stage">
+    <div class="canvasWrap"><canvas id="view" width="640" height="640"></canvas><div id="compareTag">원본</div></div>
+    <div id="status">캐릭터를 클릭해 파트를 고르세요.</div>
+    <div class="preview">
+      <div><canvas id="p1" width="160" height="160" style="width:80px;height:80px"></canvas><div class="small">게임 크기</div></div>
+      <div><canvas id="p2" width="160" height="160" style="width:160px;height:160px"></canvas><div class="small">2배</div></div>
+    </div>
+  </section>
+
+  <section class="box">
+    <h2>파트 <span class="small">(●= 바꾼 파트, 👁 = 보이기)</span></h2>
+    <div class="parts" id="parts"></div>
+    <div id="edit" class="none">
+      <h2 id="partTitle">고른 파트: 없음</h2>
+      <div class="small">색 바꾸기 (명암은 그대로)</div>
+      <div class="chips" id="tintChips" style="margin:6px 0"></div>
+      <div class="row"><label>직접 고르기</label><input type="color" id="tint" value="#ffffff"></div>
+      <div class="row"><label>크기</label><input type="range" id="scale" min="50" max="200" value="100"><span id="scalev">100%</span></div>
+      <div class="row"><label>기준점</label>
+        <select id="anchor"><option value="bottom">아래 (붙은 곳)</option><option value="center">가운데</option><option value="top">위</option></select>
+      </div>
+      <div class="row"><label>위치</label>
+        <div class="pad">
+          <span></span><button data-nudge="0,-1">↑</button><span></span>
+          <button data-nudge="-1,0">←</button><button data-nudge="0,0">⊙</button><button data-nudge="1,0">→</button>
+          <span></span><button data-nudge="0,1">↓</button><span></span>
+        </div>
+        <span class="small" id="posv">0, 0</span>
+      </div>
+      <div class="row"><label>겹침</label><button id="zup">앞으로</button><button id="zdown">뒤로</button></div>
+      <details>
+        <summary>세부 색 조절</summary>
+        <div class="row"><label>색상</label><input type="range" id="hue" min="-180" max="180" value="0"><span id="huev">0</span></div>
+        <div class="row"><label>채도</label><input type="range" id="sat" min="-100" max="100" value="0"><span id="satv">0</span></div>
+        <div class="row"><label>밝기</label><input type="range" id="light" min="-100" max="100" value="0"><span id="lightv">0</span></div>
+      </details>
+      <div class="row"><button id="resetPart">이 파트 되돌리기</button></div>
+    </div>
+    <h2>저장</h2>
+    <p class="small">색·크기·위치 바꾼 것은 <b>모든 포즈</b>에 같이 들어갑니다. 연필로 칠한 건 그 포즈(칸)에만.</p>
+    <div class="row"><button id="exportOne">이 포즈 PNG 저장</button><button id="exportAll">PNG 모두 저장</button></div>
+    <p class="small">파일 이름이 게임과 같으니(idle.png 등) <code>game/assets/sprites/player_inari/</code> 에 그대로 덮어쓰면 게임에 들어갑니다.</p>
+  </section>
+</main>
+
+<script>
+const SPRITES = __SPRITES__;  // [{key, label, file, src}]
+const W = 160, H = 160, STORE = 'charEditor.v2';
+// 파트: 몸 순서대로 목록에 보이고, z 는 겹침 순서 (클수록 앞)
+const PART_DEFS = [
+  { id: 'ears', name: '귀', z: 9, anchor: 'bottom' },
+  { id: 'hat', name: '삿갓', z: 7, anchor: 'bottom' },
+  { id: 'mask', name: '여우 가면', z: 8, anchor: 'center' },
+  { id: 'hair', name: '머리카락', z: 1, anchor: 'top' },
+  { id: 'skin', name: '피부', z: 5, anchor: 'center' },
+  { id: 'top', name: '저고리 (흰 옷)', z: 4, anchor: 'top' },
+  { id: 'hakama', name: '하카마 (빨간 치마)', z: 3, anchor: 'top' },
+  { id: 'shoes', name: '신발', z: 6, anchor: 'bottom' },
+  { id: 'tail', name: '꼬리', z: 0, anchor: 'center' },
+  { id: 'rifle', name: '총', z: 2, anchor: 'center' },
+  { id: 'other', name: '기타', z: 10, anchor: 'center' },
+];
+const TINTS = ['#ffffff', '#f3e3c8', '#ffb6c8', '#e8344e', '#a8122c', '#ff8a2a', '#ffd04a', '#6fe3b0', '#3fa0ff', '#7fe6ff', '#8a5cff', '#2b3a6b', '#5b4636', '#1b1830'];
+
+// ───── 상태 ─────
+const poses = {};          // key → {label, file, frames: [{base, owner, orig}]}
+let poseKey = SPRITES[0].key, frame = 0;
+let settings = defaultSettings();
+let selected = -1, hover = -1, tool = 'select', bg = 'night', comparing = false;
+let undoStack = [], redoStack = [];
+let lastFrom = null;
+const view = document.getElementById('view'), vctx = view.getContext('2d');
+const Z = view.width / W;
+const $ = id => document.getElementById(id);
+
+function defaultSettings() {
+  return PART_DEFS.map(p => ({ visible: true, tint: null, hue: 0, sat: 0, light: 0, scale: 100, anchor: p.anchor, dx: 0, dy: 0, z: p.z }));
+}
+function cell() { return poses[poseKey].frames[frame]; }
+
+// ───── 색 ─────
+function rgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hsl2rgb(h, s, l) {
+  h = ((h % 360) + 360) % 360 / 360;
+  if (s === 0) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+}
+const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgb2hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+// 파트 색 바꾸기: 고른 색(tint)의 색상·채도에 원래 밝기를 그대로 써서 명암이 살아 있게, 그 위에 세부 조절
+function partColor(s, r, g, b) {
+  if (!s.tint && !s.hue && !s.sat && !s.light) return [r, g, b];
+  let [h, sa, l] = rgb2hsl(r, g, b);
+  if (s.tint) {
+    const [th, ts, tl] = rgb2hsl(...hex2rgb(s.tint));
+    h = th; sa = ts;
+    l = Math.min(1, Math.max(0, l + (tl - 0.5) * 0.6));  // 아주 밝은·어두운 색을 고르면 전체 밝기도 그쪽으로
+  }
+  h += s.hue; sa = Math.min(1, Math.max(0, sa * (1 + s.sat / 100)));
+  l = s.light >= 0 ? l + (1 - l) * s.light / 100 : l * (1 + s.light / 100);
+  return hsl2rgb(h, sa, l);
+}
+
+// ───── 자동 파트 나누기 (여우비 이나리식 그림 기준, 다른 그림은 대충 — '파트 지정'으로 고친다) ─────
+function classify(px) {
+  const own = new Int8Array(W * H).fill(-1), idx = Object.fromEntries(PART_DEFS.map((p, i) => [p.id, i]));
+  let top = H;
+  for (let i = 0; i < W * H; i++) if (px[i * 4 + 3] >= 20) { top = Math.floor(i / W); break; }
+  const k = y => y - top + 61;  // 서기 그림(머리 꼭대기 61줄)에 맞춘 높이
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (px[i + 3] < 20) continue;
+    const [hue, s, l] = rgb2hsl(px[i], px[i + 1], px[i + 2]), yy = k(y);
+    const orange = s > 0.45 && hue > 12 && hue < 40 && l > 0.35;
+    const straw = s > 0.2 && hue > 20 && hue < 45 && l > 0.3 && l < 0.75;
+    const red = s > 0.45 && (hue < 12 || hue > 340) && l < 0.6;
+    const white = l > 0.72 && s < 0.45;
+    const dark = l < 0.28;
+    const skin = hue > 5 && hue < 35 && s > 0.25 && l > 0.68;
+    let id = 'other';
+    if (x < 66 && yy > 85 && (orange || white)) id = 'tail';
+    else if (yy <= 71) id = 'ears';
+    else if (yy < 88 && x >= 68 && x <= 82 && yy >= 72 && (white || red || l > 0.6)) id = 'mask';
+    else if (yy < 86 && straw) id = 'hat';
+    else if (yy >= 151) id = 'shoes';
+    else if (x > 92 && yy > 108 && (dark || l < 0.45)) id = 'rifle';
+    else if (red && yy > 105) id = 'hakama';
+    else if (skin && yy < 105) id = 'skin';
+    else if (white || (l > 0.6 && yy > 90)) id = 'top';
+    else if (dark || (hue > 200 && hue < 280 && l < 0.45)) id = 'hair';
+    else if (red) id = 'hakama';
+    own[y * W + x] = idx[id];
+  }
+  return own;
+}
+
+// ───── 불러오기 ─────
+function decodeImage(src) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const n = Math.max(1, Math.round(img.width / img.height));  // 가로로 이어진 칸 수
+      const cellW = img.width / n, frames = [];
+      for (let f = 0; f < n; f++) {
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+        cx.drawImage(img, f * cellW, 0, cellW, img.height, 0, 0, W, H);
+        const base = cx.getImageData(0, 0, W, H).data.slice();
+        const owner = classify(base);
+        frames.push({ base, owner, orig: base.slice(), auto: owner.slice() });
+      }
+      res(frames);
+    };
+    img.src = src;
+  });
+}
+async function loadAll() {
+  for (const s of SPRITES) poses[s.key] = { label: s.label, file: s.file, frames: await decodeImage(s.src) };
+  restoreSaved();
+  fillPoseSelect(); showPose(poseKey);
+}
+function fillPoseSelect() {
+  $('pose').innerHTML = '';
+  for (const key of Object.keys(poses)) { const o = document.createElement('option'); o.value = key; o.textContent = poses[key].label; $('pose').appendChild(o); }
+  $('pose').value = poseKey;
+}
+function showPose(key) {
+  poseKey = key; frame = Math.min(frame, poses[key].frames.length - 1);
+  const fr = $('frames'); fr.innerHTML = '';
+  if (poses[key].frames.length > 1) poses[key].frames.forEach((_, f) => {
+    const b = document.createElement('button'); b.textContent = `${f + 1}칸`; b.classList.toggle('on', f === frame);
+    b.onclick = () => { frame = f; showPose(poseKey); }; fr.appendChild(b);
+  });
+  renderParts(); syncEdit(); draw();
+}
+
+// ───── 그리기 ─────
+function bboxOf(c, k) {
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let i = 0; i < W * H; i++) if (c.owner[i] === k && c.base[i * 4 + 3] > 0) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
+function composite(c, useSettings = true) {
+  const out = new Uint8ClampedArray(W * H * 4), from = new Int8Array(W * H).fill(-1);
+  if (!useSettings) { out.set(c.orig); return { out, from }; }
+  const order = settings.map((_, k) => k).sort((a, b) => settings[a].z - settings[b].z);
+  for (const k of order) {
+    const s = settings[k]; if (!s.visible) continue;
+    const sc = s.scale / 100;
+    if (sc === 1) {
+      for (let i = 0; i < W * H; i++) {
+        if (c.owner[i] !== k || c.base[i * 4 + 3] === 0) continue;
+        put(out, from, i % W + s.dx, ((i / W) | 0) + s.dy, k, s, c, i);
+      }
+      continue;
+    }
+    const bb = bboxOf(c, k); if (!bb) continue;
+    const px = (bb.x0 + bb.x1 + 1) / 2, py = s.anchor === 'bottom' ? bb.y1 + 1 : s.anchor === 'top' ? bb.y0 : (bb.y0 + bb.y1 + 1) / 2;
+    const nx0 = Math.floor(px + (bb.x0 - px) * sc), nx1 = Math.ceil(px + (bb.x1 + 1 - px) * sc);
+    const ny0 = Math.floor(py + (bb.y0 - py) * sc), ny1 = Math.ceil(py + (bb.y1 + 1 - py) * sc);
+    for (let y = ny0; y < ny1; y++) for (let x = nx0; x < nx1; x++) {
+      const sx = Math.floor(px + (x + 0.5 - px) / sc), sy = Math.floor(py + (y + 0.5 - py) / sc);
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      const i = sy * W + sx; if (c.owner[i] !== k || c.base[i * 4 + 3] === 0) continue;
+      put(out, from, x + s.dx, y + s.dy, k, s, c, i);
+    }
+  }
+  return { out, from };
+}
+function put(out, from, x, y, k, s, c, i) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const o = (y * W + x) * 4, [r, g, b] = partColor(s, c.base[i * 4], c.base[i * 4 + 1], c.base[i * 4 + 2]);
+  const a = c.base[i * 4 + 3] / 255, ia = 1 - a;
+  out[o] = r * a + out[o] * ia; out[o + 1] = g * a + out[o + 1] * ia; out[o + 2] = b * a + out[o + 2] * ia;
+  out[o + 3] = Math.min(255, c.base[i * 4 + 3] + out[o + 3] * ia);
+  from[y * W + x] = k;
+}
+const bgCanvas = document.createElement('canvas'); bgCanvas.width = W; bgCanvas.height = H;
+function paintBg() {
+  const cx = bgCanvas.getContext('2d'), img = cx.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = bg === 'night' ? [36 + y * 0.12, 28 + y * 0.05, 66 + y * 0.12] : bg === 'light' ? [236, 232, 245] : (((x >> 3) + (y >> 3)) % 2 ? [70, 66, 90] : [96, 92, 120]);
+    img.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
+  }
+  cx.putImageData(img, 0, 0);
+}
+const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+function draw() {
+  if (!poses[poseKey]) return;
+  const { out, from } = composite(cell(), !comparing); lastFrom = from;
+  tmp.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  vctx.imageSmoothingEnabled = false;
+  vctx.drawImage(bgCanvas, 0, 0, W * Z, H * Z);
+  vctx.drawImage(tmp, 0, 0, W * Z, H * Z);
+  if (!comparing) {
+    outline(from, selected, '#ff5468', 2);
+    if (hover >= 0 && hover !== selected) outline(from, hover, '#ffffff99', 1);
+  }
+  $('compareTag').style.display = comparing ? 'block' : 'none';
+  for (const id of ['p1', 'p2']) { const cx = $(id).getContext('2d'); cx.clearRect(0, 0, W, H); cx.drawImage(tmp, 0, 0); }
+}
+function outline(from, k, color, width) {
+  if (k < 0) return;
+  vctx.fillStyle = color;
+  const edge = (x, y) => x < 0 || y < 0 || x >= W || y >= H || from[y * W + x] !== k;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (from[y * W + x] !== k) continue;
+    if (edge(x - 1, y)) vctx.fillRect(x * Z, y * Z, width, Z);
+    if (edge(x + 1, y)) vctx.fillRect((x + 1) * Z - width, y * Z, width, Z);
+    if (edge(x, y - 1)) vctx.fillRect(x * Z, y * Z, Z, width);
+    if (edge(x, y + 1)) vctx.fillRect(x * Z, (y + 1) * Z - width, Z, width);
+  }
+}
+
+// ───── 파트 목록 ─────
+function isChanged(k) {
+  const s = settings[k], d = PART_DEFS[k];
+  return !s.visible || s.tint || s.hue || s.sat || s.light || s.scale !== 100 || s.dx || s.dy || s.z !== d.z || s.anchor !== d.anchor;
+}
+function partSwatch(k) {
+  const c = cell(); let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < W * H; i++) if (c.owner[i] === k && c.base[i * 4 + 3] > 200) { r += c.base[i * 4]; g += c.base[i * 4 + 1]; b += c.base[i * 4 + 2]; n++; }
+  if (!n) return 'transparent';
+  return rgb2hex(...partColor(settings[k], r / n, g / n, b / n));
+}
+function renderParts() {
+  const box = $('parts'); box.innerHTML = '';
+  PART_DEFS.forEach((p, k) => {
+    const s = settings[k], div = document.createElement('div');
+    div.className = 'part' + (k === selected ? ' sel' : '') + (isChanged(k) ? ' changed' : '') + (s.visible ? '' : ' hidden');
+    div.innerHTML = `<span class="sw" style="background:${partSwatch(k)}"></span><span class="name">${p.name}</span><span class="dot"></span><button class="eye" title="보이기/숨기기">${s.visible ? '👁' : '🚫'}</button>`;
+    div.onclick = () => select(k);
+    div.querySelector('.eye').onclick = e => { e.stopPropagation(); snapshot(); s.visible = !s.visible; changed(); };
+    box.appendChild(div);
+  });
+}
+function syncEdit() {
+  const s = settings[selected];
+  $('edit').classList.toggle('none', !s);
+  $('partTitle').textContent = s ? `고른 파트: ${PART_DEFS[selected].name}` : '고른 파트: 없음 (캐릭터를 클릭하세요)';
+  if (!s) return;
+  for (const key of ['hue', 'sat', 'light', 'scale']) { $(key).value = s[key]; $(key + 'v').textContent = key === 'scale' ? s[key] + '%' : s[key]; }
+  $('anchor').value = s.anchor; $('posv').textContent = `${s.dx}, ${s.dy}`;
+  if (s.tint) $('tint').value = s.tint;
+}
+function select(k) {
+  selected = k >= 0 ? k : -1; renderParts(); syncEdit(); draw();
+  status(selected >= 0 ? `'${PART_DEFS[selected].name}' 골랐어요. 오른쪽에서 색·크기·위치를 바꾸세요.` : '');
+}
+function changed() { renderParts(); syncEdit(); draw(); save(); }
+
+// ───── 파트 편집 ─────
+TINTS.forEach(c => { const s = document.createElement('span'); s.style.background = c; s.title = c; s.onclick = () => setTint(c); $('tintChips').appendChild(s); });
+{ const o = document.createElement('span'); o.className = 'orig'; o.title = '원래 색'; o.onclick = () => setTint(null); $('tintChips').appendChild(o); }
+function setTint(c) { const s = settings[selected]; if (!s) return; snapshot(); s.tint = c; s.hue = s.sat = s.light = 0; changed(); }
+$('tint').addEventListener('input', () => { const s = settings[selected]; if (!s) return; s.tint = $('tint').value; renderParts(); draw(); });
+$('tint').addEventListener('change', () => { save(); });
+$('tint').addEventListener('focus', () => snapshot());
+for (const key of ['hue', 'sat', 'light', 'scale']) {
+  $(key).addEventListener('pointerdown', () => snapshot());
+  $(key).addEventListener('input', () => {
+    const s = settings[selected]; if (!s) return;
+    s[key] = +$(key).value; $(key + 'v').textContent = key === 'scale' ? s[key] + '%' : s[key];
+    renderParts(); draw();
+  });
+  $(key).addEventListener('change', () => save());
+}
+$('anchor').onchange = () => { const s = settings[selected]; if (!s) return; snapshot(); s.anchor = $('anchor').value; changed(); };
+document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => {
+  const [x, y] = b.dataset.nudge.split(',').map(Number); nudge(x, y, x === 0 && y === 0);
+});
+function nudge(x, y, reset = false) {
+  const s = settings[selected]; if (!s) return; snapshot();
+  if (reset) { s.dx = 0; s.dy = 0; } else { s.dx += x; s.dy += y; }
+  changed();
+}
+$('zup').onclick = () => moveZ(1); $('zdown').onclick = () => moveZ(-1);
+function moveZ(d) {
+  const s = settings[selected]; if (!s) return; snapshot();
+  const sorted = settings.slice().sort((a, b) => a.z - b.z), i = sorted.indexOf(s), j = i + d;
+  if (j < 0 || j >= sorted.length) return;
+  [sorted[i].z, sorted[j].z] = [sorted[j].z, sorted[i].z]; changed();
+  status(d > 0 ? '한 칸 앞으로 왔어요.' : '한 칸 뒤로 갔어요.');
+}
+$('resetPart').onclick = () => {
+  if (selected < 0) return; snapshot();
+  const d = PART_DEFS[selected]; Object.assign(settings[selected], { visible: true, tint: null, hue: 0, sat: 0, light: 0, scale: 100, anchor: d.anchor, dx: 0, dy: 0, z: d.z });
+  changed();
+};
+let resetArmed = false;
+$('resetAll').onclick = () => {
+  if (!resetArmed) { resetArmed = true; $('resetAll').textContent = '정말 처음으로? 한 번 더 누르세요'; setTimeout(() => { resetArmed = false; $('resetAll').textContent = '처음 상태로 (모두)'; }, 3000); return; }
+  resetArmed = false; $('resetAll').textContent = '처음 상태로 (모두)'; snapshot(true);
+  settings = defaultSettings();
+  for (const p of Object.values(poses)) for (const c of p.frames) { c.base = c.orig.slice(); c.owner = c.auto.slice(); }
+  select(-1); changed(); status('처음 상태로 돌렸어요 (되돌리기로 다시 가져올 수 있어요).');
+};
+
+// ───── 도구 ─────
+function setTool(t) {
+  tool = t; document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === t));
+  status({ select: '캐릭터를 클릭해 파트를 고르세요.', pencil: '연필: 고른 파트에 칠합니다 (안 골랐으면 "기타"). 우클릭으로 파트 고르기.', eraser: '지우개: 칸을 지웁니다.', picker: '스포이드: 클릭한 색이 연필 색이 됩니다.', assign: '파트 지정: 칠한 칸을 고른 파트로 옮깁니다.', move: '파트 끌기: 고른 파트를 끌어서 옮깁니다.' }[t]);
+}
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { bg = b.dataset.bg; document.querySelectorAll('[data-bg]').forEach(x => x.classList.toggle('on', x === b)); paintBg(); draw(); });
+$('brush').oninput = () => $('brushv').textContent = $('brush').value;
+TINTS.forEach(c => { const s = document.createElement('span'); s.style.background = c; s.onclick = () => $('color').value = c; $('penChips').appendChild(s); });
+
+function cellAt(e) {
+  const r = view.getBoundingClientRect();
+  return [Math.min(W - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * W))), Math.min(H - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * H)))];
+}
+function pick(x, y) { const c = cell(), i = (y * W + x) * 4; if (c.base[i + 3] > 0) { $('color').value = rgb2hex(c.base[i], c.base[i + 1], c.base[i + 2]); status(`색을 골랐어요: ${$('color').value}`); } }
+let dragging = false, dragStart = null, dragOrig = null;
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('pointerdown', e => {
+  const [x, y] = cellAt(e);
+  if (e.button === 2 || tool === 'select') { select(lastFrom[y * W + x]); return; }
+  if (e.altKey || tool === 'picker') { pick(x, y); return; }
+  if (tool === 'move') { if (selected < 0) select(lastFrom[y * W + x]); const s = settings[selected]; if (!s) return; snapshot(); dragging = true; dragStart = [x, y]; dragOrig = [s.dx, s.dy]; return; }
+  snapshot(); dragging = true; paint(x, y);
+});
+view.addEventListener('pointermove', e => {
+  const [x, y] = cellAt(e);
+  if (!dragging) {
+    const h = lastFrom ? lastFrom[y * W + x] : -1;
+    if (h !== hover) { hover = h; draw(); }
+    status(h >= 0 ? `${PART_DEFS[h].name}  (${x}, ${y})${tool === 'select' ? ' — 클릭하면 골라져요' : ''}` : `(${x}, ${y})`);
+    return;
+  }
+  if (tool === 'move') { const s = settings[selected]; s.dx = dragOrig[0] + x - dragStart[0]; s.dy = dragOrig[1] + y - dragStart[1]; $('posv').textContent = `${s.dx}, ${s.dy}`; draw(); return; }
+  paint(x, y);
+});
+view.addEventListener('pointerleave', () => { if (hover !== -1) { hover = -1; draw(); } });
+window.addEventListener('pointerup', () => { if (dragging) { dragging = false; changed(); } });
+function paint(cx, cy) {
+  const c = cell(), r = +$('brush').value, half = Math.floor((r - 1) / 2);
+  const [cr, cg, cb] = hex2rgb($('color').value);
+  const target = selected >= 0 ? selected : PART_DEFS.findIndex(p => p.id === 'other');
+  for (let y = cy - half; y < cy - half + r; y++) for (let x = cx - half; x < cx - half + r; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const i = y * W + x;
+    if (tool === 'pencil') { c.base.set([cr, cg, cb, 255], i * 4); c.owner[i] = target; }
+    else if (tool === 'eraser') c.base[i * 4 + 3] = 0;
+    else if (tool === 'assign' && c.base[i * 4 + 3] > 0 && selected >= 0) c.owner[i] = selected;
+  }
+  draw();
+}
+
+// ───── 단축키 ─────
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); restore(undoStack, redoStack); return; }
+  if (e.ctrlKey && k === 'y') { e.preventDefault(); restore(redoStack, undoStack); return; }
+  if (e.ctrlKey) return;
+  const tools = { v: 'select', b: 'pencil', e: 'eraser', i: 'picker', g: 'assign', m: 'move' };
+  if (tools[k]) { setTool(tools[k]); return; }
+  if (k === ' ') { e.preventDefault(); if (!comparing) { comparing = true; draw(); } return; }
+  if (k === 'escape') { select(-1); return; }
+  if (k === 'h' && selected >= 0) { snapshot(); settings[selected].visible = !settings[selected].visible; changed(); return; }
+  if (k === '[' || k === ']') { $('brush').value = Math.min(6, Math.max(1, +$('brush').value + (k === ']' ? 1 : -1))); $('brushv').textContent = $('brush').value; return; }
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  if (arrows[k] && selected >= 0) { e.preventDefault(); const m = e.shiftKey ? 5 : 1; nudge(arrows[k][0] * m, arrows[k][1] * m); }
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') { comparing = false; draw(); } });
+
+// ───── 되돌리기 ─────
+function stateNow(all = false) {
+  const st = { settings: JSON.parse(JSON.stringify(settings)), pose: poseKey, frame };
+  if (all) st.all = Object.fromEntries(Object.entries(poses).map(([key, p]) => [key, p.frames.map(c => ({ base: c.base.slice(), owner: c.owner.slice() }))]));
+  else st.cell = { base: cell().base.slice(), owner: cell().owner.slice() };
+  return st;
+}
+function snapshot(all = false) { undoStack.push(stateNow(all)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; }
+function apply(st) {
+  settings = st.settings;
+  if (st.all) for (const [key, frames] of Object.entries(st.all)) frames.forEach((f, i) => Object.assign(poses[key].frames[i], { base: f.base, owner: f.owner }));
+  if (st.cell) Object.assign(poses[st.pose].frames[st.frame], st.cell);
+  if (poseKey !== st.pose || frame !== st.frame) { poseKey = st.pose; frame = st.frame; $('pose').value = poseKey; showPose(poseKey); }
+}
+function restore(from, to) {
+  const st = from.pop(); if (!st) return;
+  to.push(stateNow(!!st.all)); apply(st); changed();
+  status(from === undoStack ? '되돌렸어요.' : '다시 했어요.');
+}
+$('undo').onclick = () => restore(undoStack, redoStack);
+$('redo').onclick = () => restore(redoStack, undoStack);
+
+// ───── 자동 저장 (이 브라우저) ─────
+function b64(arr) { let s = ''; const u = new Uint8Array(arr.buffer); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function unb64(s, Type) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Type(u.buffer); }
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const edits = {};
+      for (const [key, p] of Object.entries(poses)) p.frames.forEach((c, i) => {
+        let diff = false; for (let j = 0; j < c.base.length; j++) if (c.base[j] !== c.orig[j]) { diff = true; break; }
+        if (diff || c.owner.some((v, j) => v !== c.auto[j])) (edits[key] = edits[key] || {})[i] = { base: b64(c.base), owner: b64(c.owner) };
+      });
+      localStorage.setItem(STORE, JSON.stringify({ settings, edits, pose: poseKey }));
+      $('saveNote').textContent = '자동 저장됨 · ' + new Date().toLocaleTimeString();
+    } catch (err) { $('saveNote').textContent = '자동 저장 안 됨 (브라우저 저장 공간을 쓸 수 없음)'; }
+  }, 400);
+}
+function restoreSaved() {
+  try {
+    const st = JSON.parse(localStorage.getItem(STORE) || 'null'); if (!st) return;
+    if (Array.isArray(st.settings) && st.settings.length === PART_DEFS.length) settings = st.settings;
+    for (const [key, frames] of Object.entries(st.edits || {})) for (const [i, f] of Object.entries(frames)) {
+      const c = poses[key] && poses[key].frames[+i]; if (!c) continue;
+      c.base = unb64(f.base, Uint8ClampedArray); c.owner = unb64(f.owner, Int8Array);
+    }
+    if (st.pose && poses[st.pose]) poseKey = st.pose;
+    $('saveNote').textContent = '지난번 작업을 불러왔어요.';
+  } catch (err) { /* 저장된 게 없거나 읽을 수 없으면 처음부터 */ }
+}
+
+// ───── 저장 (PNG) ─────
+function stripCanvas(key) {
+  const p = poses[key], c = document.createElement('canvas'); c.width = W * p.frames.length; c.height = H;
+  const cx = c.getContext('2d');
+  p.frames.forEach((f, i) => { const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(new ImageData(composite(f).out, W, H), 0, 0); cx.drawImage(t, i * W, 0); });
+  return c;
+}
+function download(key) { const a = document.createElement('a'); a.download = poses[key].file + '.png'; a.href = stripCanvas(key).toDataURL('image/png'); a.click(); }
+$('exportOne').onclick = () => { download(poseKey); status(`${poses[poseKey].file}.png 를 저장했어요.`); };
+$('exportAll').onclick = async () => {
+  for (const key of Object.keys(poses)) { download(key); await new Promise(r => setTimeout(r, 300)); }
+  status(`${Object.keys(poses).length}개 파일을 저장했어요 (브라우저가 여러 파일 내려받기를 물으면 허용해 주세요).`);
+};
+$('loadBtn').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+  const key = 'file:' + f.name, file = f.name.replace(/\.png$/i, '');
+  poses[key] = { label: `불러온 그림: ${f.name}`, file, frames: await decodeImage(src) };
+  poseKey = key; frame = 0; fillPoseSelect(); showPose(key); status('불러왔어요. 파트는 색으로 대충 나눴으니 틀린 곳은 "파트 지정"으로 고치세요.');
+};
+$('pose').onchange = () => { frame = 0; showPose($('pose').value); save(); };
+function status(t) { $('status').textContent = t || ''; }
+paintBg();
+loadAll();
+</script>
+</body>
+</html>

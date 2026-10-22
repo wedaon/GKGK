@@ -10,6 +10,10 @@ const HILL_FAR := Color("2c2152")
 const HILL_NEAR := Color("1d1638")
 const WISP_COLORS := [Color("8fe8ff"), Color("ffb3d9"), Color("fff0a8")]
 
+## 이야기 무대에서 쓰는 조절값: 달 크기(큰 보름달), 떠오르는 넋 불빛의 진하기(넋이 사라진 밤엔 0)
+var moon_scale := 1.0
+var wisp_alpha := 1.0
+
 var _t := 0.0
 var _stars: Array[Vector3] = []
 var _wisps: Array[Dictionary] = []
@@ -52,10 +56,11 @@ func _draw() -> void:
 		draw_rect(Rect2(p, Vector2(3, 3)), Color(1, 0.96, 0.88, a * 0.8))
 	# 달과 달무리
 	var moon := Vector2(s.x * 0.8, s.y * 0.24)
-	LevelProps.soft_blob(self, moon, Vector2(230, 230), Color(1, 0.9, 0.75, 0.18))
-	LevelProps.soft_blob(self, moon, Vector2(140, 140), Color(1, 0.92, 0.8, 0.22))
-	draw_circle(moon, 78, MOON)
-	LevelProps.moon_rabbit(self, moon, 78, _t, Color("f1dfbd"))  # 게임 배경 달과 같은 옥토끼 떡방아
+	var mr := 78.0 * moon_scale
+	LevelProps.soft_blob(self, moon, Vector2(230, 230) * moon_scale, Color(1, 0.9, 0.75, 0.18))
+	LevelProps.soft_blob(self, moon, Vector2(140, 140) * moon_scale, Color(1, 0.92, 0.8, 0.22))
+	draw_circle(moon, mr, MOON)
+	LevelProps.moon_rabbit(self, moon, mr, _t, Color("f1dfbd"))  # 게임 배경 달과 같은 옥토끼 떡방아
 	# 먼 산 · 가까운 언덕 (계단진 실루엣)
 	_hills(s, s.y * 0.66, 70.0, 0.006, HILL_FAR, 1.3)
 	_hills(s, s.y * 0.76, 50.0, 0.009, HILL_NEAR, 4.1)
@@ -63,8 +68,8 @@ func _draw() -> void:
 	for w in _wisps:
 		var p := Vector2(w["x"] * s.x + sin(_t * 1.3 + w["ph"]) * 18.0, w["y"] * s.y)
 		var c: Color = w["c"]
-		LevelProps.soft_blob(self, p, Vector2.ONE * w["r"] * 2.6, Color(c, 0.22))
-		LevelProps.soft_blob(self, p, Vector2.ONE * w["r"], Color(c, 0.75))
+		LevelProps.soft_blob(self, p, Vector2.ONE * w["r"] * 2.6, Color(c, 0.22 * wisp_alpha))
+		LevelProps.soft_blob(self, p, Vector2.ONE * w["r"], Color(c, 0.75 * wisp_alpha))
 	# 꽃잎
 	for pt in _petals:
 		var p := Vector2(pt["x"] * s.x, pt["y"] * s.y + sin(_t * 2.0 + pt["ph"]) * 10.0).snapped(Vector2(3, 3))

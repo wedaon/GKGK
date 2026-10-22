@@ -11,8 +11,8 @@
 [ext_resource type="Script" path="res://scripts/fx/fx_director.gd" id="9_fx"]
 [ext_resource type="Script" path="res://scripts/ui/reload_bar.gd" id="10_reload"]
 [ext_resource type="Script" path="res://scripts/level/shrine_backdrop.gd" id="11_backdrop"]
-[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_16.png" id="12_tiles"]
-[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_back_16.png" id="13_back"]
+[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_22.png" id="12_tiles"]
+[ext_resource type="Texture2D" path="res://assets/tiles/spirit_rock_back_22.png" id="13_back"]
 [ext_resource type="Script" path="res://scripts/level/atmosphere.gd" id="14_atmos"]
 [ext_resource type="Script" path="res://scripts/ui/title_card.gd" id="15_title"]
 

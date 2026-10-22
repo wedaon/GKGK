@@ -21,6 +21,13 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", UiTheme.ORANGE)
 	box.add_child(title)
+	if Audio.MUTED:
+		var muted := Label.new()
+		muted.text = "소리는 지금 잠시 꺼 두었어요"
+		muted.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		muted.add_theme_font_size_override("font_size", 18)
+		muted.add_theme_color_override("font_color", UiTheme.CORAL)
+		box.add_child(muted)
 	_first = _slider_row(box, "전체 소리", &"master_volume")
 	_slider_row(box, "배경음악", &"music_volume")
 	_slider_row(box, "효과음", &"sfx_volume")

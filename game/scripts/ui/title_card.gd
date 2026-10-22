@@ -1,7 +1,7 @@
 class_name TitleCard
 extends Control
 ## 장 제목 카드: 새 장이 시작되면 화면 가운데에 "제1장 / 넋의 산길 / 부제"가 천천히 떴다가 사라진다.
-## 마지막 장을 지나면 끝맺음 카드도 같은 자리에 띄운다.
+## 이야기 없이 마지막 장을 지나면(테스트) 끝맺음 카드도 같은 자리에 띄운다. 평소 엔딩은 StoryStage.
 
 const INK := Color(0.9, 0.96, 1.0)
 const ACCENT := Color(0.86, 0.2, 0.26)
@@ -54,9 +54,9 @@ func show_chapter(chapter: String, title: String, subtitle: String) -> void:
 
 
 func show_ending() -> void:
-	_chapter.text = "넋지기"
-	_title.text = "— 계속 —"
-	_subtitle.text = "모든 등롱에 불이 켜졌다"
+	_chapter.text = "쓰담쓰담 넋길"
+	_title.text = "— 끝 —"
+	_subtitle.text = "모든 넋이 하늘로 올라갔다"
 	_play()
 
 

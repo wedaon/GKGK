@@ -1,6 +1,6 @@
 extends Node
 ## 레벨 모습 확인용 스크린샷 (렌더링이 필요하므로 --headless 없이 실행).
-## 실행: godot --path . res://tests/screens.tscn -- --out=<저장 폴더> [--level=장 번호(0부터)] [--nohud] [--zoom=배율] [--at=x1,x2,...] [--anim=idle|run|shoot] [--aim=dx,dy] [--lift=px] [--hold=move_right:프레임수] [--hurt] [--fire[=쏜 뒤 기다릴 프레임 수]] [--sprites=res://폴더,칸크기] [--wait=프레임수] [--no-variants]
+## 실행: godot --path . res://tests/screens.tscn -- --out=<저장 폴더> [--level=장 번호(0부터)] [--nohud] [--zoom=배율] [--at=x1,x2,...] [--anim=idle|run|shoot] [--aim=dx,dy] [--lift=px] [--hold=move_right:프레임수] [--hurt] [--fire[=쏜 뒤 기다릴 프레임 수]] [--sprites=res://폴더,칸크기[,배율]] [--wait=프레임수] [--no-variants]
 ## 플레이어를 각 x 좌표 근처의 서 있을 수 있는 바닥 위로 옮기고 카메라를 붙인 뒤 화면을 저장한다.
 
 const MAIN_SCENE := preload("res://scenes/main/main.tscn")
@@ -20,6 +20,8 @@ var _fire := false
 ## 시험용 플레이어 그림 폴더와 칸 크기 (--sprites=res://폴더,96)
 var _sprites := ""
 var _sprite_cell := 96
+## 시험 그림 1px 를 월드 몇 px 로 (--sprites=폴더,칸,배율 — 2 면 지형 타일과 같은 픽셀 크기)
+var _sprite_scale := 1.0
 ## 자리를 잡은 뒤 더 기다릴 프레임 수 (펫이 앉거나 잠드는 모습 등)
 var _wait := 30
 var _fire_wait := 1
@@ -37,11 +39,16 @@ var _plain := false
 var _hide := PackedStringArray()
 ## 맵의 적을 켜고 찍는다 (게임 본편에서는 꺼 둠)
 var _enemies := false
+## 이야기(대화·넋 인물)를 켜고 찍는다 (기본은 꺼서 대화창 없이 맵만)
+var _story := false
 ## 비교용: 지형 가운데·윗면·아랫면 변형 조각을 끄고 찍는다 (--no-variants)
 var _no_variants := false
 
 
 func _ready() -> void:
+	# 실제 저장 파일(이어하기 자리·본 이야기)은 건드리지 않는다
+	SaveGame.path = "user://shots_save.cfg"
+	SaveGame.clear()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_dir = arg.substr(6)
@@ -65,6 +72,7 @@ func _ready() -> void:
 			var parts := arg.substr(10).split(",")
 			_sprites = parts[0]
 			_sprite_cell = int(parts[1]) if parts.size() > 1 else 96
+			_sprite_scale = float(parts[2]) if parts.size() > 2 else 1.0
 		elif arg.begins_with("--wait="):
 			_wait = int(arg.substr(7))
 		elif arg == "--hurt":
@@ -83,6 +91,8 @@ func _ready() -> void:
 			_plain = true
 		elif arg == "--enemies":
 			_enemies = true
+		elif arg == "--story":
+			_story = true
 		elif arg == "--no-pack":
 			_no_pack = true
 		elif arg == "--no-variants":
@@ -92,6 +102,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 	var main := MAIN_SCENE.instantiate()
 	main.start_level = _level_index
+	main.story_enabled = _story
 	if _enemies:
 		(main.get_node("Level") as AsciiLevel).spawn_enemies = true
 	if _no_variants:
@@ -110,12 +121,12 @@ func _ready() -> void:
 		main.get_node("HUD").visible = false
 		main.get_node("Overlay").visible = false
 	if _sprites != "":
-		# 다른 그림을 시험해 볼 때: 플레이어 그림 폴더를 갈아 끼운다 (한 층짜리, 1그림 px = 1월드 px)
+		# 다른 그림을 시험해 볼 때: 플레이어 그림 폴더를 갈아 끼운다 (한 층짜리, 1그림 px = 배율만큼 월드 px)
 		var trial := main.get_node("Player/Visual") as CharacterVisual
 		trial.sprite_folder = _sprites
 		trial.frame_size = _sprite_cell
-		trial.scale = Vector2.ONE
-		trial.sprite_offset = Vector2(0, 15 - _sprite_cell * 0.5)  # 칸 맨 아랫줄이 발 = 충돌체 바닥
+		trial.scale = Vector2.ONE * _sprite_scale
+		trial.sprite_offset = Vector2(0, 15.0 / _sprite_scale - _sprite_cell * 0.5)  # 칸 맨 아랫줄이 발 = 충돌체 바닥
 		trial.smooth_filter = false
 		trial.soft_joints = false
 	add_child(main)

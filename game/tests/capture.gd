@@ -16,7 +16,9 @@ func _ready() -> void:
 		if arg.begins_with("--out="):
 			_out_dir = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(_out_dir)
+	SaveGame.path = "user://shots_save.cfg"  # 실제 저장 파일은 건드리지 않는다
 	var main := MAIN_SCENE.instantiate()
+	main.set("story_enabled", false)
 	add_child(main)
 	_player = main.get_node("Player") as Player
 	_level = main.get_node("Level") as AsciiLevel

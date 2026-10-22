@@ -1,0 +1,12 @@
+{
+ "flash_px": {
+  "count": 3,
+  "size": 16,
+  "from": "Kenney Smoke Particles / Flash"
+ },
+ "puff_white_px": {
+  "count": 3,
+  "size": 16,
+  "from": "Kenney Smoke Particles / White puff"
+ }
+}

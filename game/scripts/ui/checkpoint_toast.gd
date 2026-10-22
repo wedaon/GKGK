@@ -1,9 +1,12 @@
 extends Label
-## 체크포인트 알림: 등롱에 불이 붙으면 화면 위쪽 가운데에 그 구간 이름이 잠깐 떴다가 사라진다.
+## 체크포인트 알림: 석등에 불이 켜지면 화면 위쪽 가운데에 그 구간 이름이 잠깐 떴다가 사라진다.
+## 따라오던 풀린 넋이 그 석등에서 하늘로 올라가면(GameEvents.souls_guided) 아랫줄에 몇 명인지 적는다.
 ## 구간 이름은 메인(그룹 "main")의 area_name_at() 에서 받는다. 이름이 없으면 "체크포인트".
 
 @export var show_time: float = 1.6
 @export var fade_time: float = 0.6
+
+const LIT_TEXT := "석등에 불이 켜졌다"
 
 var _tween: Tween
 var _sub: Label
@@ -22,7 +25,7 @@ func _ready() -> void:
 	add_theme_constant_override(&"outline_size", 5)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub = Label.new()
-	_sub.text = "등롱에 불이 켜졌다"
+	_sub.text = LIT_TEXT
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.position = Vector2(0.0, 36.0)
 	_sub.size = Vector2(600.0, 20.0)
@@ -34,6 +37,7 @@ func _ready() -> void:
 	add_child(_sub)
 	modulate.a = 0.0
 	GameEvents.checkpoint_reached.connect(_on_checkpoint_reached)
+	GameEvents.souls_guided.connect(_on_souls_guided)
 
 
 func _on_checkpoint_reached(spawn: Vector2) -> void:
@@ -42,9 +46,16 @@ func _on_checkpoint_reached(spawn: Vector2) -> void:
 	if main != null and main.has_method(&"area_name_at"):
 		area = main.area_name_at(spawn.x)
 	text = "— %s —" % area if area != "" else "체크포인트"
+	_sub.text = LIT_TEXT
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	modulate.a = 1.0
 	_tween = create_tween()
 	_tween.tween_interval(show_time)
 	_tween.tween_property(self, "modulate:a", 0.0, fade_time)
+
+
+## 넋들이 석등 불을 따라 올라감: 알림이 떠 있으면 아랫줄에 덧붙인다
+func _on_souls_guided(count: int, _position: Vector2) -> void:
+	if modulate.a > 0.0:
+		_sub.text = "%s · 넋 %d명이 하늘로 올라갔어요" % [LIT_TEXT, count]

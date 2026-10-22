@@ -28,14 +28,12 @@ shape = SubResource("RectangleShape2D_body")
 script = ExtResource("11_shadow")
 
 [node name="Visual" type="Node2D" parent="."]
-scale = Vector2(0.3, 0.3)
+scale = Vector2(0.5, 0.5)
 script = ExtResource("9_visual")
-sprite_folder = "res://assets/sprites/player"
-frame_size = 384
-sprite_offset = Vector2(0, -103)
+sprite_folder = "res://assets/sprites/player_inari"
+frame_size = 160
+sprite_offset = Vector2(0, -50)
 smooth_filter = true
-upper_pivot = Vector2(-4, 106)
-soft_joints = true
 
 [node name="Fallback" type="Node2D" parent="Visual"]
 
@@ -49,6 +47,7 @@ polygon = PackedVector2Array(3, -9, 8, -9, 8, -4, 3, -4)
 
 [node name="SniperRifle" type="Node2D" parent="."]
 script = ExtResource("2_rifle")
+sprite_muzzle_by_animation = {"aim": Vector2(28.25, -17.75), "aim_d1": Vector2(29.85, -6.2), "aim_d2": Vector2(18.25, 6.75), "aim_u1": Vector2(22.35, -27.8), "aim_u2": Vector2(15.35, -33.65), "fall": Vector2(34.75, -18.25), "hurt": Vector2(28.25, -17.75), "idle": Vector2(18.25, 6.75), "jump": Vector2(34.75, -18.25), "run": Vector2(16.25, 2.25), "shoot": Vector2(28.25, -17.75)}
 
 [node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("initial_state")]
 script = ExtResource("3_sm")

@@ -81,6 +81,12 @@ func _ready() -> void:
 	await _test_continue_from_save()
 	await _test_pause_menu()
 	await _test_title_screen()
+	print("\n===== 이야기 (대본 · 대화창 · 넋 행렬 · 넋 인물 · 이야기 무대) =====")
+	_test_story_script()
+	await _test_story_dialog()
+	await _test_soul_trail()
+	await _test_story_in_game()
+	await _test_story_stage()
 	SaveGame.clear()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	print("\n===== 결과: %d 통과 / %d 실패 =====" % [_passed, _failed])
@@ -510,8 +516,9 @@ func _test_impact_frame() -> void:
 	var enemy_during := (_level.enemies[0] as CanvasItem).modulate
 	await get_tree().create_timer(0.2, true, false, true).timeout
 	await _ticks(1)
-	_check(during == Color.BLACK and enemy_during == Color.BLACK and _player.modulate == Color.WHITE,
-			"임팩트 프레임: 캐릭터 검은 실루엣 → 원래대로 복구", "도중 %s / 후 %s" % [during, _player.modulate])
+	var silhouette: Color = FX_SCRIPT.SILHOUETTE
+	_check(during == silhouette and enemy_during == silhouette and _player.modulate == Color.WHITE,
+			"임팩트 프레임: 캐릭터 짙은 실루엣(달빛 배경) → 원래대로 복구", "도중 %s / 후 %s" % [during, _player.modulate])
 	# 처치/사격/반동/착지 이펙트가 오류 없이 생성·정리되는지 (스모크 테스트)
 	GameEvents.enemy_killed.emit(_level.enemies[0], Vector2(300, 100))
 	GameEvents.shot_fired.emit(Vector2(100, 100), Vector2(400, 100), false)
@@ -1160,8 +1167,13 @@ func _test_level3_jumps() -> void:
 ## 기본 가운데 조각과 같아 이음새가 없는지. 변형은 정한 비율대로 나오고 옆 칸끼리 몰리지 않는지.
 func _test_terrain_tiles() -> void:
 	var pieces := [Vector2i(1, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(4, 3), Vector2i(5, 3)]
-	for path in ["res://assets/tiles/spirit_rock_16.png", "res://assets/tiles/spirit_rock_back_16.png"]:
-		var image := (load(path) as Texture2D).get_image()
+	# 메인 씬이 실제로 쓰는 타일 그림을 검사한다 (그림을 바꿔도 테스트가 따라감)
+	var main_level := (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	var used: Array[Texture2D] = [(main_level.get_node("Level") as AsciiLevel).terrain_tileset, (main_level.get_node("Level") as AsciiLevel).back_tileset]
+	main_level.free()
+	for texture in used:
+		var path := texture.resource_path
+		var image := texture.get_image()
 		var t := image.get_width() / 6
 		var holes := 0
 		var seams := 0
@@ -1200,6 +1212,7 @@ func _test_terrain_tiles() -> void:
 func _test_main_scene() -> void:
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	main.set("return_to_title", false)  # 끝맺음 뒤 타이틀 대신 제1장으로 (씬이 바뀌면 테스트도 사라지므로)
+	main.set("story_enabled", false)  # 장 넘김만 본다 (이야기 대화는 따로 검사)
 	add_child(main)
 	await _ticks(10)
 	var details := PackedStringArray()
@@ -1232,7 +1245,7 @@ func _test_main_scene() -> void:
 	for i in 1100:
 		await _ticks(1)
 		var card: TitleCard = main.get("title_card")
-		if card.is_showing() and card._title.text == "— 계속 —":
+		if card.is_showing() and card._title.text == "— 끝 —":
 			ending_seen = true
 		if ending_seen and int(main.get("level_index")) == 0:
 			break
@@ -1484,6 +1497,7 @@ func _test_continue_from_save() -> void:
 	probe.free()
 	SaveGame.pending = {"chapter": 1, "feet": feet}
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
+	main.set("story_enabled", false)
 	add_child(main)
 	await _ticks(1)
 	var player: Player = main.get("player")
@@ -1501,6 +1515,7 @@ func _test_continue_from_save() -> void:
 func _test_pause_menu() -> void:
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	main.set("return_to_title", false)
+	main.set("story_enabled", false)
 	add_child(main)
 	await _ticks(3)
 	var menu: PauseMenu = main.get("pause_menu")
@@ -1536,3 +1551,277 @@ func _test_title_screen() -> void:
 	SaveGame.clear()
 	_check(fresh and with_save, "타이틀: 저장 없으면 이어하기·장 선택 꺼짐, 있으면 '이어하기 · 제2장' + 열린 장까지만 선택",
 			"처음 %s, 저장 뒤 %s" % [fresh, with_save])
+
+
+# ───────────────────────────── 이야기 ─────────────────────────────
+
+const STORY_ACTIONS := [&"soul_enter", &"hand_in", &"hand_out", &"pat", &"souls_parade", &"hurry", &"big_moon", &"empty",
+	&"ledger", &"ledger_off", &"souls_gather", &"crown", &"mochi", &"souls_rise",
+	&"npc_ascend", &"npc_follow", &"pinwheel_fix", &"pinwheel_spin"]
+const STORY_TRIGGERS := ["start", "area", "checkpoint", "npc", "exit", "whisper"]
+
+
+## 키 한 번 톡 (누르고 떼기)
+func _tap_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		ev.keycode = key
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await _ticks(1)
+
+
+## 대화창이 닫힐 때까지 Space 로 넘긴다. 누른 횟수를 돌려준다.
+func _advance_dialog(dialog: StoryDialog, max_presses: int = 60) -> int:
+	var presses := 0
+	while dialog.is_active() and presses < max_presses:
+		await _tap_key(KEY_SPACE)
+		presses += 1
+	await _ticks(2)
+	return presses
+
+
+func _story_line_problems(line: Array, where: String) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if line.size() < 2 or String(line[1]).strip_edges() == "":
+		problems.append("%s: 빈 대사" % where)
+		return problems
+	var speaker := String(line[0])
+	if speaker != "" and not StoryScript.SPEAKERS.has(speaker):
+		problems.append("%s: 모르는 말하는 이 %s" % [where, speaker])
+	if line.size() > 2 and not STORY_ACTIONS.has(StringName(line[2])):
+		problems.append("%s: 모르는 연출 %s" % [where, line[2]])
+	return problems
+
+
+## 대본: 장면·이야기 지점의 형식, 말하는 이·연출 이름, 맵과의 연결(석등·떠도는 넋·인물 자리·나룻배)
+func _test_story_script() -> void:
+	var problems := PackedStringArray()
+	var lines := 0
+	for id in [&"prologue", &"incident", &"ending", &"epilogue"]:
+		var scene := StoryScript.scene(id)
+		if scene.is_empty():
+			problems.append("장면 %s 없음" % id)
+		for i in scene.size():
+			problems.append_array(_story_line_problems(scene[i], "%s[%d]" % [id, i]))
+			lines += 1
+	var ids := {}
+	var beats := 0
+	for chapter in LevelCatalog.count():
+		var probe := AsciiLevel.new()
+		probe.map_file = LevelCatalog.get_level(chapter)["file"]
+		add_child(probe)
+		var npcs: Array = LevelCatalog.get_level(chapter).get("npcs", [])
+		if probe.npc_spots.size() != npcs.size():
+			problems.append("제%d장: 인물 자리 %d칸 / 인물 %d명" % [chapter + 1, probe.npc_spots.size(), npcs.size()])
+		for k in range(1, probe.npc_spots.size()):
+			if probe.npc_spots[k].x < probe.npc_spots[k - 1].x:
+				problems.append("제%d장: 인물 자리가 왼쪽부터가 아님" % [chapter + 1])
+		for beat: Dictionary in StoryScript.beats(chapter):
+			beats += 1
+			var id: String = beat["id"]
+			if ids.has(id):
+				problems.append("id 겹침 %s" % id)
+			ids[id] = true
+			if not STORY_TRIGGERS.has(beat["trigger"]):
+				problems.append("%s: 모르는 trigger %s" % [id, beat["trigger"]])
+			if beat.has("npc") and not npcs.has(beat["npc"]):
+				problems.append("%s: 이 장에 없는 인물 %s" % [id, beat["npc"]])
+			if beat["trigger"] == "checkpoint" and not _checkpoint_near(probe, int(beat["col"])):
+				problems.append("%s: %d열 근처에 석등(C) 없음" % [id, beat["col"]])
+			if beat["trigger"] == "whisper" and not _decor_near(probe, "Y", int(beat["col"])):
+				problems.append("%s: %d열에 떠도는 넋(Y) 없음" % [id, beat["col"]])
+			if beat.has("col") and int(beat["col"]) >= int(probe.bounds.size.x / TILE):
+				problems.append("%s: 맵 밖 열 %d" % [id, beat["col"]])
+			for i in (beat["lines"] as Array).size():
+				problems.append_array(_story_line_problems(beat["lines"][i], "%s[%d]" % [id, i]))
+				lines += 1
+		if chapter == 1 and probe.decor_positions("B").is_empty():
+			problems.append("제2장 나루터에 나룻배(B) 없음")
+		remove_child(probe)
+		probe.free()
+	_check(problems.is_empty(), "이야기 대본: 장면 4개 + 장마다 이야기 지점, 말하는 이·연출·맵 연결이 모두 맞음",
+		"대사 %d줄, 이야기 지점 %d개%s" % [lines, beats, "" if problems.is_empty() else " — " + ", ".join(problems)])
+
+
+func _checkpoint_near(level: AsciiLevel, col: int) -> bool:
+	for checkpoint in level.checkpoint_states():
+		if absi(int((checkpoint["feet"] as Vector2).x / TILE) - col) <= 1:
+			return true
+	return false
+
+
+func _decor_near(level: AsciiLevel, kind: String, col: int) -> bool:
+	for feet in level.decor_positions(kind):
+		if absf(feet.x - (col + 0.5) * TILE) < TILE:
+			return true
+	return false
+
+
+## 대화창: 떠 있는 동안 게임이 멈추고, Space 로 한 줄씩 넘기면 끝에 다시 움직인다.
+## Esc 는 남은 대사를 건너뛰되 연출 신호는 모두 보낸다 (인물·넋이 끝 상태에 닿도록).
+func _test_story_dialog() -> void:
+	var dialog := StoryDialog.new()
+	add_child(dialog)
+	var started := []
+	dialog.line_started.connect(func(i: int, _line: Array) -> void: started.append(i))
+	var lines := [["여우비", "하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열"], ["", "둘", &"pat"], ["넋", "셋"]]
+	dialog.play(lines)
+	await _ticks(2)
+	var paused := get_tree().paused and dialog.is_active()
+	var presses := await _advance_dialog(dialog)
+	var resumed := not get_tree().paused and not dialog.is_active()
+	var all_lines := started == [0, 1, 2]
+	started.clear()
+	dialog.play(lines)
+	await _ticks(2)
+	await _tap_key(KEY_ESCAPE)
+	await _ticks(3)
+	var skipped := not dialog.is_active() and not get_tree().paused and dialog.was_skipped() and started == [0, 1, 2]
+	remove_child(dialog)
+	dialog.free()
+	get_tree().paused = false
+	_check(paused and resumed and all_lines and skipped, "대화창: 뜨면 게임 멈춤 → Space 로 넘기면 다시 움직임, Esc 는 건너뛰되 연출 신호는 다 보냄",
+		"멈춤 %s, %d번 눌러 끝 → 다시 움직임 %s, 세 줄 모두 %s, 건너뛰기 %s" % [paused, presses, resumed, all_lines, skipped])
+
+
+## 풀린 넋 행렬: 처치한 만큼 따라오고, 석등에 불이 켜지면 모두 올라가며(올라간 수 알림), 쓰러지면 흩어진다 (이야기 속 넋은 남음)
+func _test_soul_trail() -> void:
+	await _setup(CHECK_MAP)
+	var trail := SoulTrail.new()
+	add_child(trail)
+	trail.set(&"_player", _player)
+	for i in 3:
+		GameEvents.enemy_killed.emit(_player, _player.global_position + Vector2(80 + i * 20, -10))
+	await _ticks(120)
+	var following := trail.following_count()
+	var near := true
+	for soul: Dictionary in trail.get(&"_souls"):
+		near = near and (soul["pos"] as Vector2).distance_to(_player.global_position) < 140.0
+	var guided := [0]
+	var on_guided := func(count: int, _p: Vector2) -> void: guided[0] += count
+	GameEvents.souls_guided.connect(on_guided)
+	Input.action_press(&"move_right")
+	await _ticks(90)
+	Input.action_release(&"move_right")
+	GameEvents.souls_guided.disconnect(on_guided)
+	await _ticks(int(SoulTrail.ASCEND_TIME * 120.0) + 60)
+	var gone := (trail.get(&"_souls") as Array).is_empty()
+	trail.add_soul(_player.global_position)
+	trail.add_soul(_player.global_position, true)
+	await _ticks(30)
+	_player.die()
+	for i in 240:
+		await _ticks(1)
+		if not _player.is_dead():
+			break
+	await _ticks(int(SoulTrail.SCATTER_TIME * 120.0) + 20)
+	var kept := trail.following_count()
+	remove_child(trail)
+	trail.free()
+	_check(following == 3 and near and guided[0] == 3 and gone and kept == 1,
+		"풀린 넋 행렬: 처치 3 → 3명 따라옴 → 석등에서 3명 올라감 → 쓰러지면 흩어지고 이야기 속 넋 1명만 남음",
+		"따라옴 %d (여우비 곁 %s), 올라감 %d, 다 사라짐 %s, 쓰러진 뒤 남음 %d" % [following, near, guided[0], gone, kept])
+
+
+## 게임 속 이야기: 제1장 시작 대사(게임 멈춤) → 윗마당 석등에 불이 켜지면 할머니 넋 이야기 → 넋 불빛이 되어 올라감,
+## 장 끝 문에서 대사 뒤 제2장 → 돌탑 강변 아이 넋에게 다가가면 바람개비를 고쳐 주고 아이가 따라온다. 본 이야기는 저장된다.
+func _test_story_in_game() -> void:
+	_teardown()
+	SaveGame.clear()
+	var main: Node = load("res://scenes/main/main.tscn").instantiate()
+	main.set("return_to_title", false)
+	add_child(main)
+	var dialog: StoryDialog = main.get("dialog")
+	var story: StoryDirector = main.get("story")
+	var player: Player = main.get("player")
+	var level: AsciiLevel = main.get("level")
+	await _ticks(int(StoryDirector.START_DELAY * 120.0) + 30)
+	var start_shown := dialog.is_active() and get_tree().paused
+	await _advance_dialog(dialog)
+	var start_seen := SaveGame.story_seen("ch1_start") and not get_tree().paused
+	# 윗마당 석등(109열)에 불 → 할머니 넋
+	var grandma: StoryNpc = (story.get("_npcs") as Dictionary).get(&"grandma")
+	var grandma_at_spot := grandma != null and not level.npc_spots.is_empty() and grandma.position.distance_to(level.npc_spots[0]) < 1.0
+	player.global_position = Vector2((109 + 0.5) * TILE, 19 * TILE) - Vector2(0, 15)
+	player.velocity = Vector2.ZERO
+	var opened := false
+	for i in 240:
+		await _ticks(1)
+		if dialog.is_active():
+			opened = true
+			break
+	await _advance_dialog(dialog)
+	var grandma_done := grandma != null and grandma.is_gone() and SaveGame.story_seen("ch1_grandma")
+	# 장 끝 문 → 대사 → 제2장
+	GameEvents.level_exit_reached.emit()
+	var exit_talk := false
+	for i in 240:
+		await _ticks(1)
+		if dialog.is_active():
+			exit_talk = true
+			break
+	await _advance_dialog(dialog)
+	for i in 480:
+		await _ticks(1)
+		if int(main.get("level_index")) == 1:
+			break
+	var in_ch2 := int(main.get("level_index")) == 1
+	await _ticks(int(StoryDirector.START_DELAY * 120.0) + 30)
+	await _advance_dialog(dialog)
+	# 돌탑 강변: 아이 넋에게 다가간다
+	var child: StoryNpc = (story.get("_npcs") as Dictionary).get(&"child")
+	var trail: SoulTrail = main.get("trail")
+	var child_talk := false
+	if child != null:
+		player.global_position = child.global_position + Vector2(-50, -15)
+		player.velocity = Vector2.ZERO
+		for i in 240:
+			await _ticks(1)
+			if dialog.is_active():
+				child_talk = true
+				break
+		await _advance_dialog(dialog)
+	var child_done := child != null and child.pinwheel_spinning and child.is_gone() and trail.following_count() >= 1
+	remove_child(main)
+	main.free()
+	get_tree().paused = false
+	SaveGame.clear()
+	_check(start_shown and start_seen and grandma_at_spot and opened and grandma_done and exit_talk and in_ch2 and child_talk and child_done,
+		"게임 속 이야기: 장 시작 대사 → 석등에 불 켜면 할머니 넋 이야기·승천 → 장 끝 대사 → 제2장 아이 넋 바람개비·따라옴",
+		"시작 대사 %s(저장 %s), 할머니 자리 %s, 석등 대화 %s, 할머니 떠남 %s, 장 끝 대사 %s, 제2장 %s, 아이 대화 %s, 아이 따라옴 %s" % [
+			start_shown, start_seen, grandma_at_spot, opened, grandma_done, exit_talk, in_ch2, child_talk, child_done])
+
+
+## 이야기 무대: 프롤로그를 끝까지 넘기면 큰 손이 내려와 쓰담쓰담(하트), 넋 불빛이 문으로 들어가고, 끝나면 finished
+func _test_story_stage() -> void:
+	SaveGame.pending = {"story": [&"prologue"]}
+	var stage: StoryStage = load("res://scenes/story/story.tscn").instantiate()
+	stage.leave_scene = false
+	var done := [false]
+	stage.finished.connect(func() -> void: done[0] = true)
+	add_child(stage)
+	var dialog: StoryDialog = stage.dialog
+	var lowest_lift := 1.0
+	var max_hearts := 0
+	var max_souls := 0
+	var presses := 0
+	for i in 3600:
+		await _ticks(1)
+		var hand: Node2D = stage.get("_hand")
+		lowest_lift = minf(lowest_lift, float(hand.get("lift")))
+		var fx: Node2D = stage.get("_fx")
+		max_hearts = maxi(max_hearts, (fx.get("_hearts") as Array).size())
+		max_souls = maxi(max_souls, (fx.get("_souls") as Array).size())
+		if done[0]:
+			break
+		if dialog.is_active() and i % 48 == 47:
+			await _tap_key(KEY_SPACE)
+			presses += 1
+	remove_child(stage)
+	stage.free()
+	SaveGame.pending = {}
+	_check(done[0] and lowest_lift < 0.1 and max_hearts > 0 and max_souls >= 4,
+		"이야기 무대(프롤로그): 큰 손이 내려와 쓰담쓰담 → 하트, 넋 불빛들이 문으로, 끝까지 넘기면 끝남",
+		"끝 %s (%d번 넘김), 손 가장 낮은 위치 %.2f, 하트 최대 %d개, 넋 최대 %d개" % [done[0], presses, lowest_lift, max_hearts, max_souls])

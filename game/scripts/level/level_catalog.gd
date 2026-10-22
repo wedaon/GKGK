@@ -4,31 +4,35 @@ extends RefCounted
 ## areas: [시작 열, 구간 이름] — 체크포인트를 지나면 그 열이 속한 구간 이름이 뜬다.
 ## theme: 배경(ShrineBackdrop) 분위기 — "mountain"(산길) / "river"(삼도천) / "gate"(저승문)
 ## flowers: 윗면에 피안화가 피는 비율
+## npcs: 맵의 'N' 칸에 왼쪽부터 세울 이야기 속 인물 (StoryNpc.id). 대사는 StoryScript.
+## 부제는 그 장의 이야기 한 줄 (STORY.md)
 
 const LEVELS: Array[Dictionary] = [
 	{
 		"file": "res://levels/level_01.txt",
 		"chapter": "제1장",
 		"title": "넋의 산길",
-		"subtitle": "넋들이 등롱 불빛을 따라 오르는 밤",
+		"subtitle": "“잊는 게 무서워”",
 		"theme": "mountain",
 		"areas": [[0, "넋의 입구"], [36, "저격 언덕"], [63, "끊긴 다리"], [101, "윗마당"]],
 		"flowers": 0.3,
+		"npcs": ["grandma"],
 	},
 	{
 		"file": "res://levels/level_02.txt",
 		"chapter": "제2장",
 		"title": "삼도천",
-		"subtitle": "산 자와 죽은 자를 가르는 강",
+		"subtitle": "“빨리 보내는 게 다가 아니었어”",
 		"theme": "river",
 		"areas": [[0, "돌탑 강변"], [40, "나루터"], [79, "부서진 다리"], [122, "건너편 기슭"]],
 		"flowers": 0.45,
+		"npcs": ["child", "ferryman"],
 	},
 	{
 		"file": "res://levels/level_03.txt",
 		"chapter": "제3장",
 		"title": "저승문",
-		"subtitle": "하늘로 건너가는 마지막 문",
+		"subtitle": "“고맙다는 말을 하고 싶었어”",
 		"theme": "gate",
 		"areas": [[0, "천 개의 도리이"], [52, "혼불 계단"], [86, "문 앞"]],
 		"flowers": 0.18,

@@ -1,14 +1,18 @@
 extends Node2D
-## 메인 씬: 장(레벨)을 불러와 플레이어·카메라·배경에 연결하고, 저승문에 닿으면 화면을 어둡게 한 뒤 다음 장으로 넘긴다.
-## 장 순서와 이름은 LevelCatalog. 마지막 장의 문을 지나면 끝맺음 카드를 띄우고 첫 장으로 돌아간다.
+## 메인 씬: 장(레벨)을 불러와 플레이어·카메라·배경에 연결하고, 장 끝 문에 닿으면 화면을 어둡게 한 뒤 다음 장으로 넘긴다.
+## 장 순서와 이름은 LevelCatalog. 이야기(대화·넋 인물)는 StoryDirector, 따라오는 풀린 넋은 SoulTrail.
+## 마지막 장의 저승문을 지나면 엔딩 이야기(StoryStage) 뒤 타이틀로 돌아간다.
 
 ## 시작할 장 (0부터). 스크린샷 도구가 바꿔서 쓴다. 타이틀에서 들어오면 SaveGame.pending 이 우선.
 @export var start_level: int = 0
 @export var fade_time: float = 0.8
-## 마지막 장을 깨면 끝맺음 카드 뒤 타이틀로 돌아간다 (끄면 제1장으로 — 테스트용)
+## 마지막 장을 깨면 엔딩 뒤 타이틀로 돌아간다 (끄면 끝맺음 카드 뒤 제1장으로 — 테스트용)
 @export var return_to_title: bool = true
+## 이야기 대화·넋 인물 (끄면 대화 없이 게임만 — 테스트·스크린샷용)
+@export var story_enabled: bool = true
 
 const TITLE_SCENE := "res://scenes/menu/title.tscn"
+const STORY_SCENE := "res://scenes/story/story.tscn"
 
 @onready var level: AsciiLevel = $Level
 @onready var player: Player = $Player
@@ -20,6 +24,11 @@ const TITLE_SCENE := "res://scenes/menu/title.tscn"
 var level_index: int = 0
 var _transitioning := false
 var pause_menu: PauseMenu
+var trail: SoulTrail
+var story: StoryDirector
+var dialog: StoryDialog
+## 화면 후처리 충격 (처치·피격 순간 색 번짐·블러·섬광)
+var screen_fx: ScreenFx
 
 
 func _enter_tree() -> void:
@@ -34,6 +43,18 @@ func _ready() -> void:
 	add_to_group(&"main")
 	GameEvents.level_exit_reached.connect(_on_level_exit_reached)
 	GameEvents.checkpoint_reached.connect(_on_checkpoint_reached)
+	trail = SoulTrail.new()
+	trail.player_path = NodePath("../Player")
+	add_child(trail)
+	if story_enabled:
+		dialog = StoryDialog.new()
+		add_child(dialog)
+		story = StoryDirector.new()
+		story.setup(self, dialog, trail)
+		add_child(story)
+	screen_fx = ScreenFx.new()
+	screen_fx.add_to_group(&"screen_fx")
+	add_child(screen_fx)
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
 	_begin_level()
@@ -42,6 +63,11 @@ func _ready() -> void:
 ## 지금 장에서 x 좌표가 속한 구간 이름 (체크포인트 알림용)
 func area_name_at(x: float) -> String:
 	return LevelCatalog.area_name(level_index, int(x / level.tile_size))
+
+
+## 대화가 떠 있는지 (일시정지 메뉴가 묻는다)
+func is_story_active() -> bool:
+	return dialog != null and dialog.is_active()
 
 
 func _configure_level(target: AsciiLevel, info: Dictionary) -> void:
@@ -64,9 +90,12 @@ func _begin_level() -> void:
 	game_camera.limit_right = int(level.bounds.end.x)
 	game_camera.limit_bottom = int(level.bounds.end.y) + 200
 	player.respawn()  # 시작점으로 옮기고 HP 를 채운다 (카메라도 바로 따라붙음)
+	trail.clear()
 	title_card.show_chapter(info["chapter"], info["title"], info["subtitle"])
 	SaveGame.save_progress(level_index, player.checkpoint_feet())
 	GameEvents.level_started.emit(level_index)
+	if story != null:
+		story.begin_chapter(level_index)
 
 
 ## 체크포인트에 불이 켜지면 그 자리를 저장
@@ -78,11 +107,23 @@ func _on_level_exit_reached() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
+	# 따라오던 넋들은 문 안 빛 장막으로 함께 올라간다
+	if not level.exits.is_empty():
+		trail.guide_all(level.exits[0] + Vector2(0, -60))
+	if story != null:
+		await story.play_exit()
 	var tween := create_tween()
 	tween.tween_property(fader, "color:a", 1.0, fade_time)
 	await tween.finished
 	var next := level_index + 1
 	if next >= LevelCatalog.count():
+		if return_to_title and story_enabled:
+			# 엔딩 이야기 → 타이틀
+			SaveGame.finish_game(LevelCatalog.count() - 1)
+			Audio.stop_music(1.0)
+			SaveGame.pending = {"story": [&"ending", &"epilogue"], "then": TITLE_SCENE}
+			get_tree().change_scene_to_file(STORY_SCENE)
+			return
 		title_card.show_ending()
 		await get_tree().create_timer(title_card.fade_in + title_card.hold + title_card.fade_out).timeout
 		if return_to_title:
