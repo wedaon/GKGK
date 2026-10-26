@@ -5,6 +5,8 @@ extends Control
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
 const STORY_SCENE := "res://scenes/story/story.tscn"
+## 처음부터 시작할 때 프롤로그(염라대왕 쓰담쓰담) 이야기 무대를 보여 줄지 — 2026-10-26 사용자 요청으로 꺼 둠
+const PLAY_PROLOGUE := false
 ## 게임 이름 (가제, STORY.md)
 const GAME_TITLE := "쓰담쓰담 넋길"
 const GAME_SUBTITLE := "— 사라진 넋을 찾아서 —"
@@ -334,7 +336,7 @@ func _start(chapter: int, feet: Variant = null, prologue: bool = false) -> void:
 	if feet != null:
 		SaveGame.pending["feet"] = feet
 	var scene := MAIN_SCENE
-	if prologue:
+	if prologue and PLAY_PROLOGUE:
 		SaveGame.reset_story()
 		SaveGame.pending["story"] = [&"prologue", &"incident"]
 		SaveGame.pending["then"] = MAIN_SCENE

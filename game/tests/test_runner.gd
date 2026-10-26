@@ -1732,6 +1732,7 @@ func _test_story_in_game() -> void:
 	SaveGame.clear()
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	main.set("return_to_title", false)
+	main.set("story_enabled", true)  # 게임에서는 꺼 두었지만 켜면 제대로 도는지 검사
 	add_child(main)
 	var dialog: StoryDialog = main.get("dialog")
 	var story: StoryDirector = main.get("story")

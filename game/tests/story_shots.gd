@@ -73,6 +73,7 @@ func _stage(sequence: Array, wanted: Dictionary) -> void:
 func _game() -> void:
 	var main: Node = MAIN.instantiate()
 	main.set("return_to_title", false)
+	main.set("story_enabled", true)  # 게임에서는 꺼 둠 — 이야기 화면을 찍을 때만 켠다
 	(main.get_node("Level") as AsciiLevel).spawn_enemies = false  # 이야기 장면만 보이게 (적이 인물을 가리지 않게)
 	add_child(main)
 	var dialog: StoryDialog = main.get("dialog")

@@ -8,8 +8,8 @@ extends Node2D
 @export var fade_time: float = 0.8
 ## 마지막 장을 깨면 엔딩 뒤 타이틀로 돌아간다 (끄면 끝맺음 카드 뒤 제1장으로 — 테스트용)
 @export var return_to_title: bool = true
-## 이야기 대화·넋 인물 (끄면 대화 없이 게임만 — 테스트·스크린샷용)
-@export var story_enabled: bool = true
+## 이야기 대화·넋 인물. 2026-10-26 사용자 요청("대화창 나오는것도 빼줘")으로 꺼 둠 — 켜면 장마다 대화·넋 인물·엔딩 이야기
+@export var story_enabled: bool = false
 
 const TITLE_SCENE := "res://scenes/menu/title.tscn"
 const STORY_SCENE := "res://scenes/story/story.tscn"
